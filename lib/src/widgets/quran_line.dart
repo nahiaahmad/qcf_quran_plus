@@ -195,8 +195,9 @@ class _QuranLineState extends State<QuranLine> {
     final textWidget = RichText(
       // The pieces are stored last-first (see _processData) for a
       // left-to-right run; inside each piece the glyphs read right to left.
-      // Say so, or an RTL ambience flips the pieces' order.
-      textDirection: trueSize ? TextDirection.ltr : null,
+      // Say so on EVERY QCF line (pages 1-2 too), or an RTL ambience flips
+      // the pieces' order (owner 2026-12-02: al-Baqara page 2 out of order).
+      textDirection: TextDirection.ltr,
       text: TextSpan(
         // Build is now ultra-light and fast!
         children: _displayData.map((data) {
