@@ -6,6 +6,7 @@ import '../models/highlight_verse.dart';
 import '../utils/dk_quran.dart';
 import '../utils/qcf_page.dart';
 import '../utils/qcf_layout.dart';
+import '../utils/qcf_recite.dart';
 import '../utils/font_loader_service.dart';
 import '../models/quran_page.dart';
 import '../services/get_page.dart';
@@ -55,6 +56,10 @@ class QuranPageView extends StatelessWidget {
   /// QCF true size: the page colour (see [QuranLine.paperColor]).
   final Color? paperColor;
 
+  /// QCF true size: each word's look while reciting (see [QuranLine.wordLook]).
+  final QcfWordLookFn? wordLook;
+  final Listenable? wordLookListenable;
+
   // Pre-loaded list of Quran pages
   final List<QuranPage> pages;
 
@@ -79,6 +84,8 @@ class QuranPageView extends StatelessWidget {
     this.inkColor,
     this.markerColor,
     this.paperColor,
+    this.wordLook,
+    this.wordLookListenable,
   }) : pages = _loadQuranData(quranPagesCount);
 
   /// Static helper method to load the Quran pages only once upon widget initialization.
@@ -135,6 +142,8 @@ class QuranPageView extends StatelessWidget {
                     inkColor: inkColor,
                     markerColor: markerColor,
                     paperColor: paperColor,
+                    wordLook: wordLook,
+                    wordLookListenable: wordLookListenable,
                   ),
                 ),
 
@@ -178,6 +187,10 @@ class QuranSinglePageWidget extends StatelessWidget {
   /// QCF true size: the page colour (see [QuranLine.paperColor]).
   final Color? paperColor;
 
+  /// QCF true size: each word's look while reciting (see [QuranLine.wordLook]).
+  final QcfWordLookFn? wordLook;
+  final Listenable? wordLookListenable;
+
   const QuranSinglePageWidget({
     super.key,
     required this.page,
@@ -195,6 +208,8 @@ class QuranSinglePageWidget extends StatelessWidget {
     this.inkColor,
     this.markerColor,
     this.paperColor,
+    this.wordLook,
+    this.wordLookListenable,
   });
 
   @override
@@ -540,6 +555,8 @@ class QuranSinglePageWidget extends StatelessWidget {
         inkColor: inkColor,
         markerColor: markerColor,
                     paperColor: paperColor,
+                    wordLook: wordLook,
+                    wordLookListenable: wordLookListenable,
         dkFontSize: dkFontSize,
         qcfFontSize: qcfFontSize,
       ),

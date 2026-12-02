@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'dart:isolate';
+
 import 'package:flutter/services.dart';
 import 'package:archive/archive.dart';
 import 'package:path_provider/path_provider.dart';
+
+import 'qcf_recite.dart';
 
 /// Defines how fonts are stored and loaded
 enum FontStorageMode {
@@ -139,6 +142,100 @@ class QcfFontLoader {
       }
     }
     return out;
+  }
+
+  /// A copy of the font [src] whose CPAL colours are replaced, entry by
+  /// entry, by [map] (given the entry and its own colour; null keeps it), in
+  /// every palette. Only the copy in memory changes; the font file never.
+  static Uint8List withPaletteColors(
+      Uint8List src, Color? Function(int entry, Color native) map) {
+    final out = Uint8List.fromList(src);
+    final bd = ByteData.sublistView(out);
+    final numTables = bd.getUint16(4);
+    for (var i = 0; i < numTables; i++) {
+      final rec = 12 + 16 * i;
+      if (String.fromCharCodes(out.sublist(rec, rec + 4)) != 'CPAL') continue;
+      final cpal = bd.getUint32(rec + 8);
+      final entries = bd.getUint16(cpal + 2);
+      final palettes = bd.getUint16(cpal + 4);
+      final records = cpal + bd.getUint32(cpal + 8);
+      for (var p = 0; p < palettes; p++) {
+        final first = bd.getUint16(cpal + 12 + 2 * p);
+        for (var e = 0; e < entries; e++) {
+          final at = records + (first + e) * 4; // B, G, R, A
+          final native =
+              Color.fromARGB(out[at + 3], out[at + 2], out[at + 1], out[at]);
+          final c = map(e, native);
+          if (c == null) continue;
+          out[at] = (c.b * 255).round();
+          out[at + 1] = (c.g * 255).round();
+          out[at + 2] = (c.r * 255).round();
+          out[at + 3] = (c.a * 255).round();
+        }
+      }
+    }
+    return out;
+  }
+
+  // ================= RECITATION =================
+  // Owner 2026-12-02 (mockup v3): while the reader recites, every word shows
+  // how it was read, in the page font's own layers: pending words faint,
+  // read words emerald (gold ghunna, blue madd on the plain page; King
+  // Fahd's tajwīd colours kept on the tajwīd page, only their black turns
+  // emerald), slips red. Each look is an in-memory palette copy of the page
+  // font, registered only for the pages being recited.
+
+  static final Map<String, Future<void>> _reciteTasks = {};
+  static final Set<String> _reciteLoaded = {};
+
+  static String _reciteKey(int page, bool dark) => '$page|${dark ? 'd' : 'l'}';
+
+  /// The font family of page [page] for a recited word in [state].
+  static String reciteFamily(
+          int page, QcfReciteState state, bool tajweed, bool dark) =>
+      'QCF4_rec_${state.name}_${tajweed ? 'tj' : 'pl'}_${dark ? 'd' : 'l'}_'
+      '${page.toString().padLeft(3, '0')}';
+
+  /// Whether the recitation looks of [page] are registered.
+  static bool reciteFontsLoaded(int page, bool dark) =>
+      _reciteLoaded.contains(_reciteKey(page, dark));
+
+  /// Registers the recitation looks of [page] (once; safe to call often).
+  static Future<void> ensureReciteFonts(int page, {required bool dark}) {
+    final key = _reciteKey(page, dark);
+    if (_reciteLoaded.contains(key)) return Future.value();
+    return _reciteTasks.putIfAbsent(key, () async {
+      try {
+        final bytes = await _fontBytes(page);
+        for (final state in QcfReciteState.values) {
+          if (state == QcfReciteState.current) continue; // the page's own ink
+          for (final tj in const [false, true]) {
+            final loader = FontLoader(reciteFamily(page, state, tj, dark));
+            loader.addFont(Future.value(ByteData.view(withPaletteColors(
+                    bytes, (e, native) => QcfRecitePalette.colour(
+                        state, tj, dark, e, native))
+                .buffer)));
+            await loader.load();
+          }
+        }
+        _reciteLoaded.add(key);
+      } finally {
+        _reciteTasks.remove(key);
+      }
+    });
+  }
+
+  /// The page font's bytes (from disk when kept there, else the bundle).
+  static Future<Uint8List> _fontBytes(int pageNumber) async {
+    final fontName = _getFontName(pageNumber);
+    if (_currentMode == FontStorageMode.permanentDisk) {
+      final file = File('${(await _getFontDirectory()).path}/$fontName.ttf');
+      if (await file.exists() && await file.length() > 1000) {
+        return file.readAsBytes();
+      }
+    }
+    final zipBytes = await _loadZip(fontName);
+    return Isolate.run(() => _extractFont(zipBytes));
   }
 
   /// ================= PUBLIC METHODS =================

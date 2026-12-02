@@ -29,6 +29,8 @@ class QuranLine extends StatefulWidget {
     this.dkFontSize,
     this.qcfFontSize,
     this.paperColor,
+    this.wordLook,
+    this.wordLookListenable,
   });
 
   final Line line;
@@ -82,6 +84,13 @@ class QuranLine extends StatefulWidget {
   /// (the pale ground under a pause mark) take it, so they never show as a
   /// dark box when the text is drawn in one ink.
   final Color? paperColor;
+
+  /// QCF true size only: each word's look while the reader recites (see
+  /// [QcfWordLook]); null draws the page as it is.
+  final QcfWordLookFn? wordLook;
+
+  /// Rebuilds the line when the recitation looks change.
+  final Listenable? wordLookListenable;
 
   @override
   State<QuranLine> createState() => _QuranLineState();
@@ -137,6 +146,14 @@ class _QuranLineState extends State<QuranLine> {
     }
     if (widget.useDigitalKhatt) return _buildDigitalKhatt(context);
     if (widget.qcfFontSize != null) {
+      final looks = widget.wordLookListenable;
+      if (looks != null) {
+        return ListenableBuilder(
+          listenable: looks,
+          builder: (context, _) => LayoutBuilder(
+              builder: (context, box) => _buildQcf(context, box)),
+        );
+      }
       return LayoutBuilder(builder: (context, box) => _buildQcf(context, box));
     }
     return _buildQcf(context, null);
@@ -587,44 +604,48 @@ extension _QcfWordsLine on _QuranLineState {
     // the print's centred lines (and the opening pages) stay centred.
     final justify =
         widget.boxFit == BoxFit.fill && QcfPage.isJustified(widget.line);
-    // Plain page: the font copy without King Fahd's pause frames.
-    final base = QuranTextStyles.qcfStyle(fontSize: fs, pageNumber: page)
-        .copyWith(
-            fontFamily:
-                widget.isTajweed ? null : QcfFontLoader.plainFamily(page));
-    final ink = widget.inkColor ??
-        (widget.isDark ? const Color(0xFFF2EEE6) : const Color(0xFF191718));
-    final paper = widget.paperColor ??
-        (widget.isDark ? const Color(0xFF121212) : const Color(0xFFFFFFFF));
-
-    TextStyle painted(ColorFilter? f) => f == null
-        ? base
-        : base.copyWith(foreground: Paint()..colorFilter = f);
-    final ColorFilter? textFilter = widget.isTajweed
-        ? (widget.isDark ? QcfPage.invertFilter : null)
-        : QcfPage.inkPaperFilter(ink, paper);
-    final ColorFilter? signFilter = widget.ayahNumberFilter ??
-        (widget.isDark ? QcfPage.invertFilter : null);
-    final wordStyle = painted(textFilter);
-    final signStyle = painted(signFilter);
+    final styles = QcfUnitStyles(
+      page: page,
+      fontSize: fs,
+      tajweed: widget.isTajweed,
+      dark: widget.isDark,
+      ink: widget.inkColor,
+      paper: widget.paperColor,
+      signFilter: widget.ayahNumberFilter,
+    );
+    final signStyle = styles.sign;
 
     final highlightMap = {
       for (var h in widget.bookmarks) '${h.surah}_${h.verseNumber}': h,
     };
 
     // The line's units in reading order, grouped by verse piece.
-    final groups = <({Ayah ayah, List<({String glyphs, TextStyle style, double w})> units})>[];
+    final groups = <({Ayah ayah, List<_QcfUnit> units})>[];
     for (final ayah in widget.line.ayahs) {
-      final units = <({String glyphs, TextStyle style, double w})>[];
+      final units = <_QcfUnit>[];
+      final lookOf = widget.wordLook;
+      final first = lookOf == null ? 0 : QcfWordIndex.firstWord(ayah);
       final text = ayah.qcfData.trimRight();
       final sign = getaya_noQCF(ayah.surahNumber, ayah.ayahNumber);
       final hasSign = text.endsWith(sign);
       final body = hasSign ? text.substring(0, text.length - sign.length) : text;
+      var k = first;
       for (final w in QcfPage.words(body, page)) {
-        units.add((glyphs: w, style: wordStyle, w: QcfPage.unitWidth(w, page, fs)));
+        final look = lookOf?.call(ayah.surahNumber, ayah.ayahNumber, k++);
+        units.add((
+          glyphs: w,
+          style: styles.forLook(look),
+          w: QcfPage.unitWidth(w, page, fs),
+          look: look,
+        ));
       }
       if (hasSign) {
-        units.add((glyphs: sign, style: signStyle, w: QcfPage.unitWidth(sign, page, fs)));
+        units.add((
+          glyphs: sign,
+          style: signStyle,
+          w: QcfPage.unitWidth(sign, page, fs),
+          look: null,
+        ));
       }
       if (units.isNotEmpty) groups.add((ayah: ayah, units: units));
     }
@@ -638,38 +659,7 @@ extension _QcfWordsLine on _QuranLineState {
         : fs * QcfPage.centredGapEm;
     final bandH = boxH ?? fs * 1.6;
 
-    // Owner 2026-12-02: the verse being recited sits under glass tinted with
-    // the reader's chosen colour (start, recitation, end), one band a line.
-    // Drawn, not blurred: a frosted gradient, a light edge and a soft
-    // shadow, so it costs nothing on the weakest phone.
-    BoxDecoration glassBand(Color tint, double h) {
-      final dark = widget.isDark;
-      final lift = dark ? const Color(0x33FFFFFF) : const Color(0xB3FFFFFF);
-      final low = dark ? const Color(0x14FFFFFF) : const Color(0x66FFFFFF);
-      return BoxDecoration(
-        borderRadius: BorderRadius.circular(h * 0.24),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.alphaBlend(tint.withValues(alpha: 0.18), lift),
-            Color.alphaBlend(tint.withValues(alpha: 0.30), low),
-          ],
-        ),
-        border: Border.all(
-            color: dark ? const Color(0x40FFFFFF) : const Color(0xCCFFFFFF),
-            width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: (dark ? Colors.black : tint).withValues(alpha: dark ? 0.35 : 0.18),
-            blurRadius: h * 0.18,
-            offset: Offset(0, h * 0.05),
-          ),
-        ],
-      );
-    }
-
-    Widget group(({Ayah ayah, List<({String glyphs, TextStyle style, double w})> units}) g) {
+    Widget group(({Ayah ayah, List<_QcfUnit> units}) g) {
       final ayah = g.ayah;
       final highlight = highlightMap['${ayah.surahNumber}_${ayah.ayahNumber}'];
       final tint = highlight != null && highlight.color != Colors.transparent
@@ -694,7 +684,9 @@ extension _QcfWordsLine on _QuranLineState {
                   right: -3,
                   top: bandH * 0.05,
                   bottom: bandH * 0.05,
-                  child: DecoratedBox(decoration: glassBand(tint, bandH)),
+                  child: DecoratedBox(
+                      decoration: QcfUnitStyles.glass(tint, bandH,
+                          dark: widget.isDark)),
                 ),
               Positioned.fill(
                 child: OverflowBox(
@@ -710,14 +702,8 @@ extension _QcfWordsLine on _QuranLineState {
                         if (i > 0) SizedBox(width: gap),
                         SizedBox(
                           width: g.units[i].w,
-                          child: Text(
-                            g.units[i].glyphs,
-                            style: g.units[i].style,
-                            textDirection: TextDirection.rtl,
-                            softWrap: false,
-                            maxLines: 1,
-                            overflow: TextOverflow.visible,
-                          ),
+                          child: styles.unit(g.units[i].glyphs,
+                              g.units[i].style, g.units[i].look),
                         ),
                       ],
                     ],
@@ -755,3 +741,7 @@ extension _QcfWordsLine on _QuranLineState {
     );
   }
 }
+
+/// One unit of a QCF line: a word (its glyph and the pause marks on it) or a
+/// verse sign, with its width and, while reciting, its look.
+typedef _QcfUnit = ({String glyphs, TextStyle style, double w, QcfWordLook? look});

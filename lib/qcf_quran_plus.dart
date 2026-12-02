@@ -16,11 +16,14 @@ import 'package:qcf_quran_plus/src/data/suwar.dart';
 // ---------------------------------------------------------------------------
 export 'src/widgets/quran_page_view.dart';
 export 'src/widgets/quran_surah_list_view.dart';
+export 'src/widgets/qcf_reflow_verse.dart';
 export 'src/utils/quran_text_styles.dart';
 export 'src/utils/font_loader_service.dart';
 export 'src/utils/dk_quran.dart';
 export 'src/utils/qcf_page.dart';
 export 'src/utils/qcf_layout.dart';
+export 'src/utils/qcf_recite.dart';
+export 'src/utils/qcf_unit_style.dart';
 // ---------------------------------------------------------------------------
 // 2. Models Exports
 // ---------------------------------------------------------------------------
@@ -284,6 +287,20 @@ String getVerse(int surahNumber, int ayaNo, {bool verseEndSymbol = false}) {
 
   return verse;
 }
+
+/// The plain spelling of verse [surahNumber]:[ayaNo] (`aya_text_emlaey`:
+/// imlāʾī letters, no vowels), what a speech recogniser's words are matched
+/// against; empty when the verse is unknown.
+String getVerseSpelling(int surahNumber, int ayaNo) {
+  final id = _verseIndex[(surahNumber, ayaNo)];
+  if (id == null) return '';
+  return (quran[id]['aya_text_emlaey'] ?? '').toString();
+}
+
+final Map<(int, int), int> _verseIndex = {
+  for (var i = 0; i < quran.length; i++)
+    ((quran[i]['sora'] as int), (quran[i]['aya_no'] as int)): i,
+};
 
 /// Returns the ornate end-of-verse symbol ('۝') enclosing the [ayaNo].
 ///
