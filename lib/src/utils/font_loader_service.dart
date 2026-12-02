@@ -108,6 +108,39 @@ class QcfFontLoader {
   //   }
   // }
 
+  /// The CPAL entry of the QCF4 tajwīd page fonts that draws King Fahd's
+  /// frames and rings round the final vowel / tanwīn before a pause sign
+  /// (3,072 of them on 573 pages). Shown with the tajwīd colours; hidden on
+  /// the plain page, as in the reference the owner chose (2026-12-02).
+  static const int framesPaletteEntry = 14;
+
+  /// The font family of page [pageNumber] for the plain page (frames hidden).
+  static String plainFamily(int pageNumber) =>
+      'QCF4_plain_${pageNumber.toString().padLeft(3, '0')}';
+
+  /// A copy of the font [src] whose CPAL entries in [alpha] (entry → alpha,
+  /// in every palette) take that alpha. Only the copy in memory changes.
+  static Uint8List withPaletteAlpha(Uint8List src, Map<int, int> alpha) {
+    final out = Uint8List.fromList(src);
+    final bd = ByteData.sublistView(out);
+    final numTables = bd.getUint16(4);
+    for (var i = 0; i < numTables; i++) {
+      final rec = 12 + 16 * i;
+      if (String.fromCharCodes(out.sublist(rec, rec + 4)) != 'CPAL') continue;
+      final cpal = bd.getUint32(rec + 8);
+      final entries = bd.getUint16(cpal + 2);
+      final palettes = bd.getUint16(cpal + 4);
+      final records = cpal + bd.getUint32(cpal + 8);
+      for (var p = 0; p < palettes; p++) {
+        final first = bd.getUint16(cpal + 12 + 2 * p);
+        alpha.forEach((entry, a) {
+          if (entry < entries) out[records + (first + entry) * 4 + 3] = a;
+        });
+      }
+    }
+    return out;
+  }
+
   /// ================= PUBLIC METHODS =================
   /// Ensures font is loaded once (safe for multiple calls)
   static Future<void> ensureFontLoaded(int pageNumber) {
@@ -200,6 +233,15 @@ class QcfFontLoader {
     final loader = FontLoader(fontName);
     loader.addFont(Future.value(ByteData.view(fontBytes!.buffer)));
     await loader.load();
+
+    // The plain page (tajwīd colours off) draws from the same font with one
+    // palette entry made transparent in memory: entry 14, King Fahd's frames
+    // round the vowel that changes when the reciter stops (see
+    // [framesPaletteEntry]). The bundled font file is never changed.
+    final plain = FontLoader(plainFamily(pageNumber));
+    plain.addFont(Future.value(
+        ByteData.view(withPaletteAlpha(fontBytes, {framesPaletteEntry: 0}).buffer)));
+    await plain.load();
   }
 
   /// ================= HELPERS =================

@@ -587,7 +587,11 @@ extension _QcfWordsLine on _QuranLineState {
     // the print's centred lines (and the opening pages) stay centred.
     final justify =
         widget.boxFit == BoxFit.fill && QcfPage.isJustified(widget.line);
-    final base = QuranTextStyles.qcfStyle(fontSize: fs, pageNumber: page);
+    // Plain page: the font copy without King Fahd's pause frames.
+    final base = QuranTextStyles.qcfStyle(fontSize: fs, pageNumber: page)
+        .copyWith(
+            fontFamily:
+                widget.isTajweed ? null : QcfFontLoader.plainFamily(page));
     final ink = widget.inkColor ??
         (widget.isDark ? const Color(0xFFF2EEE6) : const Color(0xFF191718));
     final paper = widget.paperColor ??
@@ -607,51 +611,99 @@ extension _QcfWordsLine on _QuranLineState {
     final highlightMap = {
       for (var h in widget.bookmarks) '${h.surah}_${h.verseNumber}': h,
     };
-    final units = <Widget>[];
+
+    // The line's units in reading order, grouped by verse piece.
+    final groups = <({Ayah ayah, List<({String glyphs, TextStyle style, double w})> units})>[];
     for (final ayah in widget.line.ayahs) {
-      final highlight = highlightMap['${ayah.surahNumber}_${ayah.ayahNumber}'];
-      final hl = highlight != null && highlight.color != Colors.transparent
-          ? highlight.color.withValues(alpha: 0.4)
-          : null;
-      Widget unit(String glyphs, TextStyle style) => GestureDetector(
-            onLongPressStart: (d) => widget.onLongPress
-                ?.call(ayah.surahNumber, ayah.ayahNumber, d),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                color: hl,
-              ),
-              child: Text(
-                glyphs,
-                style: style,
-                textDirection: TextDirection.rtl,
-                softWrap: false,
-                maxLines: 1,
-              ),
-            ),
-          );
+      final units = <({String glyphs, TextStyle style, double w})>[];
       final text = ayah.qcfData.trimRight();
       final sign = getaya_noQCF(ayah.surahNumber, ayah.ayahNumber);
       final hasSign = text.endsWith(sign);
       final body = hasSign ? text.substring(0, text.length - sign.length) : text;
       for (final w in QcfPage.words(body, page)) {
-        units.add(unit(w, wordStyle));
+        units.add((glyphs: w, style: wordStyle, w: QcfPage.unitWidth(w, page, fs)));
       }
-      if (hasSign) units.add(unit(sign, signStyle));
+      if (hasSign) {
+        units.add((glyphs: sign, style: signStyle, w: QcfPage.unitWidth(sign, page, fs)));
+      }
+      if (units.isNotEmpty) groups.add((ayah: ayah, units: units));
+    }
+    final count = groups.fold<int>(0, (n, g) => n + g.units.length);
+    final inked = groups.fold<double>(
+        0, (n, g) => n + g.units.fold<double>(0, (m, u) => m + u.w));
+    // A justified line shares its spare width out between all its units; a
+    // centred line keeps a natural gap.
+    final gap = justify && count > 1
+        ? ((maxW - inked) / (count - 1)).clamp(0.0, double.infinity)
+        : fs * QcfPage.centredGapEm;
+    final bandH = boxH ?? fs * 1.6;
+
+    Widget group(({Ayah ayah, List<({String glyphs, TextStyle style, double w})> units}) g) {
+      final ayah = g.ayah;
+      final highlight = highlightMap['${ayah.surahNumber}_${ayah.ayahNumber}'];
+      final hl = highlight != null && highlight.color != Colors.transparent
+          ? highlight.color.withValues(alpha: 0.4)
+          : null;
+      final width = g.units.fold<double>(0, (n, u) => n + u.w) +
+          gap * (g.units.length - 1);
+      return GestureDetector(
+        onLongPressStart: (d) =>
+            widget.onLongPress?.call(ayah.surahNumber, ayah.ayahNumber, d),
+        child: SizedBox(
+          width: width,
+          height: bandH,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // One band per verse piece across its words and their gaps,
+              // nearly the whole line slot (never cut to the letters).
+              if (hl != null)
+                Positioned(
+                  left: -2,
+                  right: -2,
+                  top: bandH * 0.06,
+                  bottom: bandH * 0.06,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: hl,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ),
+              Positioned.fill(
+                child: OverflowBox(
+                  minWidth: width,
+                  maxWidth: width,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: Row(
+                    textDirection: TextDirection.rtl,
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      for (var i = 0; i < g.units.length; i++) ...[
+                        if (i > 0) SizedBox(width: gap),
+                        SizedBox(
+                          width: g.units[i].w,
+                          child: Text(
+                            g.units[i].glyphs,
+                            style: g.units[i].style,
+                            textDirection: TextDirection.rtl,
+                            softWrap: false,
+                            maxLines: 1,
+                            overflow: TextOverflow.visible,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
-    final List<Widget> children;
-    if (justify) {
-      children = units;
-    } else {
-      final gap = SizedBox(width: fs * QcfPage.centredGapEm);
-      children = [
-        for (var i = 0; i < units.length; i++) ...[
-          if (i > 0) gap,
-          units[i],
-        ],
-      ];
-    }
     return SizedBox(
       width: maxW,
       height: boxH,
@@ -663,10 +715,15 @@ extension _QcfWordsLine on _QuranLineState {
         child: Row(
           textDirection: TextDirection.rtl,
           mainAxisAlignment:
-              justify ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
+              justify ? MainAxisAlignment.start : MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.max,
-          children: children,
+          children: [
+            for (var i = 0; i < groups.length; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              group(groups[i]),
+            ],
+          ],
         ),
       ),
     );

@@ -36,12 +36,31 @@ class QcfPage {
   static const double centredGapEm = 0.18;
 
   static final Map<String, bool> _zeroAdvance = {};
+  static final Map<String, double> _unitW = {};
+
+  /// Width of one unit (a word with its marks, or a verse sign) at
+  /// [fontSize], measured once.
+  static double unitWidth(String glyphs, int page, double fontSize) {
+    final key = '$page|$glyphs|${fontSize.toStringAsFixed(3)}';
+    final hit = _unitW[key];
+    if (hit != null) return hit;
+    final v = naturalWidth(glyphs, page, fontSize);
+    // Only a measure in the page's own font is kept.
+    if (QcfFontLoader.isFontLoaded(page)) _unitW[key] = v;
+    return v;
+  }
 
   /// Whether [glyph] draws over the glyph before it (a QCF pause mark has no
   /// width of its own).
-  static bool isZeroAdvance(String glyph, int page) =>
-      _zeroAdvance.putIfAbsent('$page|$glyph',
-          () => naturalWidth(glyph, page, _ref) < 0.5);
+  static bool isZeroAdvance(String glyph, int page) {
+    final key = '$page|$glyph';
+    final hit = _zeroAdvance[key];
+    if (hit != null) return hit;
+    final v = naturalWidth(glyph, page, _ref) < 0.5;
+    // Only a measure in the page's own font is kept.
+    if (QcfFontLoader.isFontLoaded(page)) _zeroAdvance[key] = v;
+    return v;
+  }
 
   /// The words of [body] (one QCF glyph each, any zero-width marks after it
   /// kept with it), in reading order. Spaces are dropped.
