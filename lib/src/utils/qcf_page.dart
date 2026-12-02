@@ -49,12 +49,14 @@ class QcfPage {
   }
 
   /// Whether [glyph] draws over the glyph before it (a QCF pause mark has no
-  /// width of its own).
+  /// width of its own, or almost none: across the 604 fonts the marks' advance
+  /// is at most 0.8% of the em, e.g. «صلى» on page 7 is 20/2500, while the
+  /// narrowest word is over 20%; 2% splits them cleanly).
   static bool isZeroAdvance(String glyph, int page) {
     final key = '$page|$glyph';
     final hit = _zeroAdvance[key];
     if (hit != null) return hit;
-    final v = naturalWidth(glyph, page, _ref) < 0.5;
+    final v = naturalWidth(glyph, page, _ref) < 0.02 * _ref;
     // Only a measure in the page's own font is kept.
     if (QcfFontLoader.isFontLoaded(page)) _zeroAdvance[key] = v;
     return v;
