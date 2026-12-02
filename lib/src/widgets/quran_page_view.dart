@@ -50,6 +50,9 @@ class QuranPageView extends StatelessWidget {
   final Color? inkColor;
   final Color? markerColor;
 
+  /// QCF true size: the page colour (see [QuranLine.paperColor]).
+  final Color? paperColor;
+
   // Pre-loaded list of Quran pages
   final List<QuranPage> pages;
 
@@ -73,6 +76,7 @@ class QuranPageView extends StatelessWidget {
     this.useDigitalKhatt = false,
     this.inkColor,
     this.markerColor,
+    this.paperColor,
   }) : pages = _loadQuranData(quranPagesCount);
 
   /// Static helper method to load the Quran pages only once upon widget initialization.
@@ -128,6 +132,7 @@ class QuranPageView extends StatelessWidget {
                     useDigitalKhatt: useDigitalKhatt,
                     inkColor: inkColor,
                     markerColor: markerColor,
+                    paperColor: paperColor,
                   ),
                 ),
 
@@ -168,6 +173,9 @@ class QuranSinglePageWidget extends StatelessWidget {
   final Color? inkColor;
   final Color? markerColor;
 
+  /// QCF true size: the page colour (see [QuranLine.paperColor]).
+  final Color? paperColor;
+
   const QuranSinglePageWidget({
     super.key,
     required this.page,
@@ -184,6 +192,7 @@ class QuranSinglePageWidget extends StatelessWidget {
     this.useDigitalKhatt = false,
     this.inkColor,
     this.markerColor,
+    this.paperColor,
   });
 
   @override
@@ -448,6 +457,7 @@ class QuranSinglePageWidget extends StatelessWidget {
         useDigitalKhatt: useDigitalKhatt,
         inkColor: inkColor,
         markerColor: markerColor,
+                    paperColor: paperColor,
         dkFontSize: dkFontSize,
         qcfFontSize: qcfFontSize,
       ),

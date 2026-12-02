@@ -28,6 +28,7 @@ class QuranLine extends StatefulWidget {
     this.markerColor,
     this.dkFontSize,
     this.qcfFontSize,
+    this.paperColor,
   });
 
   final Line line;
@@ -76,6 +77,11 @@ class QuranLine extends StatefulWidget {
   /// and uncoloured text takes [inkColor]. When null, the old FittedBox
   /// behaviour stays (each line stretched to fill its box).
   final double? qcfFontSize;
+
+  /// QCF true size only: the page colour. The light layers of a QCF glyph
+  /// (the pale ground under a pause mark) take it, so they never show as a
+  /// dark box when the text is drawn in one ink.
+  final Color? paperColor;
 
   @override
   State<QuranLine> createState() => _QuranLineState();
@@ -139,6 +145,7 @@ class _QuranLineState extends State<QuranLine> {
   Widget _buildQcf(BuildContext context, BoxConstraints? box) {
     final page = widget.line.ayahs.first.page;
     final trueSize = box != null && box.maxWidth.isFinite;
+    if (trueSize) return _buildQcfWords(context, box);
     final fs = trueSize ? widget.qcfFontSize! : 23.55;
     final gap = trueSize
         ? QcfPage.gapFor(widget.line, page, fs, box.maxWidth)
@@ -562,4 +569,103 @@ class _SajdaLinePainter extends CustomPainter {
       old.style != style ||
       old.scaler != scaler ||
       !identical(old.spans, spans);
+}
+
+
+/// QCF at one true size, word by word (owner 2026-12-02): each word is one
+/// unit (its glyph plus the zero-width pause marks drawn over it), the verse
+/// sign another; a justified line shares its spare width out between the
+/// units, never inside a word, so a pause mark stays on its word. Units are
+/// laid out right to left in reading order.
+extension _QcfWordsLine on _QuranLineState {
+  Widget _buildQcfWords(BuildContext context, BoxConstraints box) {
+    final page = widget.line.ayahs.first.page;
+    final fs = widget.qcfFontSize!;
+    final maxW = box.maxWidth;
+    final boxH = box.maxHeight.isFinite ? box.maxHeight : null;
+    final justify = QcfPage.isJustified(widget.line);
+    final base = QuranTextStyles.qcfStyle(fontSize: fs, pageNumber: page);
+    final ink = widget.inkColor ??
+        (widget.isDark ? const Color(0xFFF2EEE6) : const Color(0xFF191718));
+    final paper = widget.paperColor ??
+        (widget.isDark ? const Color(0xFF121212) : const Color(0xFFFFFFFF));
+
+    TextStyle painted(ColorFilter? f) => f == null
+        ? base
+        : base.copyWith(foreground: Paint()..colorFilter = f);
+    final ColorFilter? textFilter = widget.isTajweed
+        ? (widget.isDark ? QcfPage.invertFilter : null)
+        : QcfPage.inkPaperFilter(ink, paper);
+    final ColorFilter? signFilter = widget.ayahNumberFilter ??
+        (widget.isDark ? QcfPage.invertFilter : null);
+    final wordStyle = painted(textFilter);
+    final signStyle = painted(signFilter);
+
+    final highlightMap = {
+      for (var h in widget.bookmarks) '${h.surah}_${h.verseNumber}': h,
+    };
+    final units = <Widget>[];
+    for (final ayah in widget.line.ayahs) {
+      final highlight = highlightMap['${ayah.surahNumber}_${ayah.ayahNumber}'];
+      final hl = highlight != null && highlight.color != Colors.transparent
+          ? highlight.color.withValues(alpha: 0.4)
+          : null;
+      Widget unit(String glyphs, TextStyle style) => GestureDetector(
+            onLongPressStart: (d) => widget.onLongPress
+                ?.call(ayah.surahNumber, ayah.ayahNumber, d),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                color: hl,
+              ),
+              child: Text(
+                glyphs,
+                style: style,
+                textDirection: TextDirection.rtl,
+                softWrap: false,
+                maxLines: 1,
+              ),
+            ),
+          );
+      final text = ayah.qcfData.trimRight();
+      final sign = getaya_noQCF(ayah.surahNumber, ayah.ayahNumber);
+      final hasSign = text.endsWith(sign);
+      final body = hasSign ? text.substring(0, text.length - sign.length) : text;
+      for (final w in QcfPage.words(body, page)) {
+        units.add(unit(w, wordStyle));
+      }
+      if (hasSign) units.add(unit(sign, signStyle));
+    }
+
+    final List<Widget> children;
+    if (justify) {
+      children = units;
+    } else {
+      final gap = SizedBox(width: fs * QcfPage.centredGapEm);
+      children = [
+        for (var i = 0; i < units.length; i++) ...[
+          if (i > 0) gap,
+          units[i],
+        ],
+      ];
+    }
+    return SizedBox(
+      width: maxW,
+      height: boxH,
+      child: OverflowBox(
+        minWidth: maxW,
+        maxWidth: maxW,
+        minHeight: 0,
+        maxHeight: double.infinity,
+        child: Row(
+          textDirection: TextDirection.rtl,
+          mainAxisAlignment:
+              justify ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.max,
+          children: children,
+        ),
+      ),
+    );
+  }
 }
