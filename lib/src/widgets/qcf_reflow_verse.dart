@@ -63,8 +63,21 @@ class QcfReflowVerse extends StatelessWidget {
     final lineH = fontSize * 1.75;
     final children = <Widget>[
       for (var k = 0; k < words.length; k++)
-        _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH),
-      if (hasSign) _unit(styles, sign, null, lineH, isSign: true),
+        if (hasSign && k == words.length - 1)
+          // The verse sign never wraps onto a line of its own: it stays
+          // with the verse's last word.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            textDirection: TextDirection.rtl,
+            children: [
+              _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH),
+              SizedBox(width: fontSize * 0.28),
+              _unit(styles, sign, null, lineH, isSign: true),
+            ],
+          )
+        else
+          _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH),
+      if (hasSign && words.isEmpty) _unit(styles, sign, null, lineH, isSign: true),
     ];
     final wrap = Wrap(
       textDirection: TextDirection.rtl,
