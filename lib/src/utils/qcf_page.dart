@@ -18,6 +18,10 @@ class QcfPage {
   QcfPage._();
 
   static const double _ref = 100;
+
+  /// Space between a QCF line and each side of its page box: the lines reach
+  /// almost to the edge (owner 2026-12-02).
+  static const double sideInset = 4;
   static final Map<String, double> _sizes = {};
 
   /// The QCF glyph text of [line] (one glyph per word, the verse sign

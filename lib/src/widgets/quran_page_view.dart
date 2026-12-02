@@ -317,8 +317,13 @@ class QuranSinglePageWidget extends StatelessWidget {
             // shape, plus 2 + 2 padding); centred on its slot, it may reach a
             // little into the space of its neighbours (at most 0.2 slot).
             final double slotH = lineHeight > 0 ? lineHeight : 40;
-            double bannerH =
-                constraints.maxWidth * 0.95 * 403 / 3421 + 4;
+            // QCF: the banner spans the text width (4 inside each side).
+            double bannerH = (useDigitalKhatt
+                        ? constraints.maxWidth * 0.95
+                        : constraints.maxWidth - 2 * QcfPage.sideInset) *
+                    403 /
+                    3421 +
+                4;
             if (bannerH > slotH * 1.4) bannerH = slotH * 1.4;
             Widget bannerSlot(Widget child) => SizedBox(
                   height: slotH,
@@ -337,10 +342,15 @@ class QuranSinglePageWidget extends StatelessWidget {
                     lineHeight: lineHeight > 0 ? lineHeight : 40,
                   )
                 : null;
-            // QCF: one true font size for the whole page (never stretched).
+            // QCF: one true font size for the whole page (never stretched),
+            // the lines reaching almost to the edge (owner 2026-12-02: «barely
+            // a tiny space left»): 4 inside the page box.
+            final double lineWidth = useDigitalKhatt
+                ? deviceSize.width - 32
+                : deviceSize.width - 2 * QcfPage.sideInset;
             final double? qcfFontSize = useDigitalKhatt
                 ? null
-                : QcfPage.pageFontSize(page, deviceSize.width - 32);
+                : QcfPage.pageFontSize(page, lineWidth);
 
             return Column(
               children: [
@@ -382,7 +392,7 @@ class QuranSinglePageWidget extends StatelessWidget {
 
                 // The actual line of Quranic text
                 SizedBox(
-                  width: deviceSize.width - 32, // Apply padding
+                  width: lineWidth, // Apply padding
                   height: lineHeight > 0
                       ? lineHeight
                       : 40, // Fallback height if calculations fail
