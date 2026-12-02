@@ -638,11 +638,42 @@ extension _QcfWordsLine on _QuranLineState {
         : fs * QcfPage.centredGapEm;
     final bandH = boxH ?? fs * 1.6;
 
+    // Owner 2026-12-02: the verse being recited sits under glass tinted with
+    // the reader's chosen colour (start, recitation, end), one band a line.
+    // Drawn, not blurred: a frosted gradient, a light edge and a soft
+    // shadow, so it costs nothing on the weakest phone.
+    BoxDecoration glassBand(Color tint, double h) {
+      final dark = widget.isDark;
+      final lift = dark ? const Color(0x33FFFFFF) : const Color(0xB3FFFFFF);
+      final low = dark ? const Color(0x14FFFFFF) : const Color(0x66FFFFFF);
+      return BoxDecoration(
+        borderRadius: BorderRadius.circular(h * 0.24),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.alphaBlend(tint.withValues(alpha: 0.18), lift),
+            Color.alphaBlend(tint.withValues(alpha: 0.30), low),
+          ],
+        ),
+        border: Border.all(
+            color: dark ? const Color(0x40FFFFFF) : const Color(0xCCFFFFFF),
+            width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: (dark ? Colors.black : tint).withValues(alpha: dark ? 0.35 : 0.18),
+            blurRadius: h * 0.18,
+            offset: Offset(0, h * 0.05),
+          ),
+        ],
+      );
+    }
+
     Widget group(({Ayah ayah, List<({String glyphs, TextStyle style, double w})> units}) g) {
       final ayah = g.ayah;
       final highlight = highlightMap['${ayah.surahNumber}_${ayah.ayahNumber}'];
-      final hl = highlight != null && highlight.color != Colors.transparent
-          ? highlight.color.withValues(alpha: 0.4)
+      final tint = highlight != null && highlight.color != Colors.transparent
+          ? highlight.color
           : null;
       final width = g.units.fold<double>(0, (n, u) => n + u.w) +
           gap * (g.units.length - 1);
@@ -657,18 +688,13 @@ extension _QcfWordsLine on _QuranLineState {
             children: [
               // One band per verse piece across its words and their gaps,
               // nearly the whole line slot (never cut to the letters).
-              if (hl != null)
+              if (tint != null)
                 Positioned(
-                  left: -2,
-                  right: -2,
-                  top: bandH * 0.06,
-                  bottom: bandH * 0.06,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: hl,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
+                  left: -3,
+                  right: -3,
+                  top: bandH * 0.05,
+                  bottom: bandH * 0.05,
+                  child: DecoratedBox(decoration: glassBand(tint, bandH)),
                 ),
               Positioned.fill(
                 child: OverflowBox(
