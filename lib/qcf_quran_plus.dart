@@ -20,6 +20,7 @@ export 'src/utils/quran_text_styles.dart';
 export 'src/utils/font_loader_service.dart';
 export 'src/utils/dk_quran.dart';
 export 'src/utils/qcf_page.dart';
+export 'src/utils/qcf_layout.dart';
 // ---------------------------------------------------------------------------
 // 2. Models Exports
 // ---------------------------------------------------------------------------

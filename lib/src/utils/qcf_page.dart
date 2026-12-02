@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' show ColorFilter;
 
@@ -104,7 +102,6 @@ class QcfPage {
     0, 0, -1, 0, 255, //
     0, 0, 0, 1, 0,
   ]);
-  static final Map<String, double> _sizes = {};
 
   /// The QCF glyph text of [line] (one glyph per word, the verse sign
   /// included), the same pieces [QuranLine] draws.
@@ -130,31 +127,20 @@ class QcfPage {
     return w;
   }
 
-  /// The font size at which the widest justified line of [page] is exactly
-  /// [lineWidth] wide. Null until the page's font is loaded (a measure taken
-  /// with the fallback font would be wrong).
+  /// A full justified line of the QCF4 page fonts, in em (the median over
+  /// all 604 pages; each page font is within about 1.5% of it).
+  static const double fullLineEm = 16.086;
+
+  /// The ONE letter size of the Muṣḥaf at [lineWidth] (owner 2026-12-02:
+  /// «text is not identical in many pages … Al-Sajda turned with tiny
+  /// font»): a full line fills [lineWidth] times [glyphScale], the same on
+  /// every page, as printed. Null until [page]'s font is loaded (the words
+  /// are measured in it).
   static double? pageFontSize(QuranPage page, double lineWidth) {
     if (lineWidth <= 0 || !QcfFontLoader.isFontLoaded(page.pageNumber)) {
       return null;
     }
-    final key = '${page.pageNumber}|${lineWidth.toStringAsFixed(1)}|$glyphScale';
-    final hit = _sizes[key];
-    if (hit != null) return hit;
-    double widest = 0;
-    for (final l in page.lines) {
-      if (l.ayahs.isEmpty || !isJustified(l)) continue;
-      widest = math.max(
-          widest, naturalWidth(lineText(l), page.pageNumber, _ref));
-    }
-    if (widest == 0) {
-      for (final l in page.lines) {
-        if (l.ayahs.isEmpty) continue;
-        widest = math.max(
-            widest, naturalWidth(lineText(l), page.pageNumber, _ref));
-      }
-    }
-    if (widest == 0) return null;
-    return _sizes[key] = lineWidth / widest * _ref * glyphScale;
+    return lineWidth / fullLineEm * glyphScale;
   }
 
   /// The gap added after every glyph of a justified [line] so it ends exactly

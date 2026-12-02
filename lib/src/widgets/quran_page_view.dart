@@ -5,6 +5,7 @@ import 'package:qcf_quran_plus/src/widgets/surah_header_widget.dart';
 import '../models/highlight_verse.dart';
 import '../utils/dk_quran.dart';
 import '../utils/qcf_page.dart';
+import '../utils/qcf_layout.dart';
 import '../utils/font_loader_service.dart';
 import '../models/quran_page.dart';
 import '../services/get_page.dart';
@@ -277,6 +278,8 @@ class QuranSinglePageWidget extends StatelessWidget {
     // Keep track of Surahs already displayed on this page to avoid duplicate headers
     Set<String> newSurahs = {};
 
+    // QCF draws the page fonts' own lines; DigitalKhatt its print lines.
+    final lines = useDigitalKhatt ? page.lines : QcfLayout.linesFor(page);
     return LayoutBuilder(
       builder: (context, constraints) {
         return ListView.builder(
@@ -291,9 +294,9 @@ class QuranSinglePageWidget extends StatelessWidget {
           clipBehavior: orientation == Orientation.portrait
               ? Clip.none
               : Clip.hardEdge,
-          itemCount: page.lines.length,
+          itemCount: lines.length,
           itemBuilder: (context, lineIndex) {
-            final line = page.lines[lineIndex];
+            final line = lines[lineIndex];
             bool isFirstAyahInSurah = false;
 
             // Check if this line contains the first Ayah of a new Surah
@@ -371,8 +374,11 @@ class QuranSinglePageWidget extends StatelessWidget {
                 // (the header stays on the previous page for the surahs the
                 // print opens with their basmala alone).
                 if (isFirstAyahInSurah && line.ayahs.isNotEmpty) ...[
-                  if (!surahsWithBannerOnPreviousPage
-                      .contains(line.ayahs[0].surahNumber))
+                  // (DigitalKhatt's print layout only; the QCF page fonts
+                  // open every surah on its own page.)
+                  if (!useDigitalKhatt ||
+                      !surahsWithBannerOnPreviousPage
+                          .contains(line.ayahs[0].surahNumber))
                     bannerSlot(
                       surahHeaderBuilder?.call(
                             context,
@@ -423,7 +429,8 @@ class QuranSinglePageWidget extends StatelessWidget {
                 ),
 
                 // The next surah's banner under the last line, as in the print.
-                if (lineIndex == page.lines.length - 1 &&
+                if (useDigitalKhatt &&
+                    lineIndex == lines.length - 1 &&
                     page.trailingBannerSurah != null)
                   bannerSlot(
                     surahHeaderBuilder?.call(
@@ -490,7 +497,7 @@ class QuranSinglePageWidget extends StatelessWidget {
                           ),
                     ),
                   ),
-                for (final line in page.lines)
+                for (final line in QcfLayout.linesFor(page))
                   SizedBox(
                     width: lineWidth,
                     height: slotH,
