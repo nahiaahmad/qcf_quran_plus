@@ -4,6 +4,7 @@ import 'package:qcf_quran_plus/src/widgets/surah_header_widget.dart';
 
 import '../models/highlight_verse.dart';
 import '../utils/dk_quran.dart';
+import '../utils/qcf_page.dart';
 import '../models/quran_page.dart';
 import '../services/get_page.dart';
 import 'bsmallah_widget.dart';
@@ -336,6 +337,10 @@ class QuranSinglePageWidget extends StatelessWidget {
                     lineHeight: lineHeight > 0 ? lineHeight : 40,
                   )
                 : null;
+            // QCF: one true font size for the whole page (never stretched).
+            final double? qcfFontSize = useDigitalKhatt
+                ? null
+                : QcfPage.pageFontSize(page, deviceSize.width - 32);
 
             return Column(
               children: [
@@ -390,6 +395,7 @@ class QuranSinglePageWidget extends StatelessWidget {
                         : BoxFit.fill,
                     isDark,
                     dkFontSize: dkFontSize,
+                    qcfFontSize: qcfFontSize,
                   ),
                 ),
 
@@ -417,6 +423,7 @@ class QuranSinglePageWidget extends StatelessWidget {
     BoxFit boxFit,
     bool isDark, {
     double? dkFontSize,
+    double? qcfFontSize,
   }) {
     return RepaintBoundary(
       child: QuranLine(
@@ -432,6 +439,7 @@ class QuranSinglePageWidget extends StatelessWidget {
         inkColor: inkColor,
         markerColor: markerColor,
         dkFontSize: dkFontSize,
+        qcfFontSize: qcfFontSize,
       ),
     );
   }

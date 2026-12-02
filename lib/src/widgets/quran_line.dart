@@ -27,6 +27,7 @@ class QuranLine extends StatefulWidget {
     this.inkColor,
     this.markerColor,
     this.dkFontSize,
+    this.qcfFontSize,
   });
 
   final Line line;
@@ -68,6 +69,13 @@ class QuranLine extends StatefulWidget {
   /// every line of a page has the same letter size. Defaults to one that fills
   /// the line height.
   final double? dkFontSize;
+
+  /// QCF only: the page's one true font size (see [QcfPage.pageFontSize]).
+  /// When set, the line is drawn at that size and never stretched: a
+  /// justified line ends at the line width by equal gaps after its glyphs,
+  /// and uncoloured text takes [inkColor]. When null, the old FittedBox
+  /// behaviour stays (each line stretched to fill its box).
+  final double? qcfFontSize;
 
   @override
   State<QuranLine> createState() => _QuranLineState();
@@ -122,16 +130,31 @@ class _QuranLineState extends State<QuranLine> {
       return const SizedBox.shrink();
     }
     if (widget.useDigitalKhatt) return _buildDigitalKhatt(context);
+    if (widget.qcfFontSize != null) {
+      return LayoutBuilder(builder: (context, box) => _buildQcf(context, box));
+    }
+    return _buildQcf(context, null);
+  }
 
+  Widget _buildQcf(BuildContext context, BoxConstraints? box) {
+    final page = widget.line.ayahs.first.page;
+    final trueSize = box != null && box.maxWidth.isFinite;
+    final fs = trueSize ? widget.qcfFontSize! : 23.55;
+    final gap = trueSize
+        ? QcfPage.gapFor(widget.line, page, fs, box.maxWidth)
+        : 0.0;
     final defaultStyle = QuranTextStyles.qcfStyle(
-      fontSize: 23.55,
+      fontSize: fs,
       height: 1.45,
-      pageNumber: widget.line.ayahs.first.page,
+      pageNumber: page,
     );
 
-    final finalStyle = widget.ayahStyle != null
+    var finalStyle = widget.ayahStyle != null
         ? defaultStyle.merge(widget.ayahStyle!)
         : defaultStyle;
+    if (trueSize) {
+      finalStyle = finalStyle.copyWith(fontSize: fs, letterSpacing: gap);
+    }
 
     ColorFilter? textFilter;
     if (widget.isDark && widget.isTajweed) {
@@ -158,14 +181,22 @@ class _QuranLineState extends State<QuranLine> {
         0,
       ]);
     } else if (widget.isDark && !widget.isTajweed) {
-      textFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn);
+      textFilter = ColorFilter.mode(
+          trueSize ? (widget.inkColor ?? Colors.white) : Colors.white,
+          BlendMode.srcIn);
     } else if (!widget.isDark && !widget.isTajweed) {
-      textFilter = const ColorFilter.mode(Colors.black, BlendMode.srcIn);
+      textFilter = ColorFilter.mode(
+          trueSize ? (widget.inkColor ?? Colors.black) : Colors.black,
+          BlendMode.srcIn);
     }
     final highlightMap = {
       for (var h in widget.bookmarks) '${h.surah}_${h.verseNumber}': h,
     };
     final textWidget = RichText(
+      // The pieces are stored last-first (see _processData) for a
+      // left-to-right run; inside each piece the glyphs read right to left.
+      // Say so, or an RTL ambience flips the pieces' order.
+      textDirection: trueSize ? TextDirection.ltr : null,
       text: TextSpan(
         // Build is now ultra-light and fast!
         children: _displayData.map((data) {
@@ -261,6 +292,22 @@ class _QuranLineState extends State<QuranLine> {
       ),
     );
 
+    if (trueSize) {
+      // One true size: the line keeps its letters as drawn; the glyphs' own
+      // box is taller than the slot, so it is centred on the slot and may
+      // reach into its neighbours' space (nothing is clipped).
+      return SizedBox(
+        width: box.maxWidth,
+        height: box.maxHeight.isFinite ? box.maxHeight : null,
+        child: OverflowBox(
+          minWidth: 0,
+          maxWidth: double.infinity,
+          minHeight: 0,
+          maxHeight: double.infinity,
+          child: textWidget,
+        ),
+      );
+    }
     return FittedBox(fit: widget.boxFit, child: textWidget);
   }
 }
