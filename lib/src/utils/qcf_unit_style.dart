@@ -102,7 +102,8 @@ class QcfUnitStyles {
         ],
       );
     }
-    if (look.magnify) t = Transform.scale(scale: 1.1, child: t);
+    // «slightly grows the word recited» (owner 2026-12-03).
+    if (look.magnify) t = Transform.scale(scale: 1.08, child: t);
     return t;
   }
 
@@ -111,16 +112,18 @@ class QcfUnitStyles {
   /// blurred: a frosted gradient, a light edge and a soft shadow, so it
   /// costs nothing on the weakest phone.
   static BoxDecoration glass(Color tint, double h, {required bool dark}) {
-    final lift = dark ? const Color(0x33FFFFFF) : const Color(0xB3FFFFFF);
-    final low = dark ? const Color(0x14FFFFFF) : const Color(0x66FFFFFF);
+    // A shade darker than first built (owner 2026-12-03: «the glass color
+    // needs a shade darker»): more of the tint, less white over it.
+    final lift = dark ? const Color(0x26FFFFFF) : const Color(0x80FFFFFF);
+    final low = dark ? const Color(0x0FFFFFFF) : const Color(0x40FFFFFF);
     return BoxDecoration(
       borderRadius: BorderRadius.circular(h * 0.24),
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Color.alphaBlend(tint.withValues(alpha: 0.18), lift),
-          Color.alphaBlend(tint.withValues(alpha: 0.30), low),
+          Color.alphaBlend(tint.withValues(alpha: 0.32), lift),
+          Color.alphaBlend(tint.withValues(alpha: 0.46), low),
         ],
       ),
       border: Border.all(

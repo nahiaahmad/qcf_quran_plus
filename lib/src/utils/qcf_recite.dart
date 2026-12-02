@@ -58,7 +58,11 @@ class QcfRecitePalette {
   static const _red = Color(0xFFEF5350);
   static const _gold = Color(0xFFB8860B);
   static const _goldNight = Color(0xFFD4A574);
-  static const _blue = Color(0xFF42A5F5);
+  static const _madd2 = Color(0xFF2F6B66); // the emerald, deeper
+  static const _maddNight = Color(0xFFB9CECE); // Frost Dew
+
+  /// The words ahead: the reference's soft grey, ink at about 60%.
+  static const double _pendingAlpha = 0.58;
   static const _markGrey = Color(0xFF3F4343);
   static const _clear = Color(0x00000000);
 
@@ -81,22 +85,26 @@ class QcfRecitePalette {
     if (_marker(e)) {
       if (e == 12) return _clear;
       return state == QcfReciteState.pending
-          ? (dark ? _inkDark : _markGrey).withValues(alpha: 0.45)
+          ? (dark ? _inkDark : _markGrey).withValues(alpha: _pendingAlpha)
           : (dark ? _inkDark : _markGrey);
     }
     if (e == _frames && !tajweed) return _clear;
     switch (state) {
       case QcfReciteState.current:
         return null;
+      // Owner 2026-12-03, from the reference recording: the words ahead
+      // turn a soft grey (not faded away), the word being read is black and
+      // a little larger, the words read take one colour, teal, with gold
+      // on the ghunna letters and a deeper teal on the madd.
       case QcfReciteState.pending:
         if (!tajweed || _black(e) || e == _frames) {
-          return ink.withValues(alpha: 0.30);
+          return ink.withValues(alpha: _pendingAlpha);
         }
-        return native.withValues(alpha: native.a * 0.30);
+        return native.withValues(alpha: native.a * _pendingAlpha);
       case QcfReciteState.read:
         if (tajweed) return _black(e) || e == _frames ? emerald : null;
         if (e == 6) return dark ? _goldNight : _gold;
-        if (_madd(e)) return _blue;
+        if (_madd(e)) return dark ? _maddNight : _madd2;
         if (_grey(e)) return emerald.withValues(alpha: 0.55);
         return emerald;
       case QcfReciteState.wrong:
