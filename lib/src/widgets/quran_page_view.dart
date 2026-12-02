@@ -5,6 +5,7 @@ import 'package:qcf_quran_plus/src/widgets/surah_header_widget.dart';
 import '../models/highlight_verse.dart';
 import '../utils/dk_quran.dart';
 import '../utils/qcf_page.dart';
+import '../utils/font_loader_service.dart';
 import '../models/quran_page.dart';
 import '../services/get_page.dart';
 import 'bsmallah_widget.dart';
@@ -218,6 +219,9 @@ class QuranSinglePageWidget extends StatelessWidget {
     Size deviceSize,
     bool isDark,
   ) {
+    if (!useDigitalKhatt) {
+      return _buildFirstTwoPagesQcf(context, deviceSize, isDark);
+    }
     return Center(
       child: SingleChildScrollView(
         child: Padding(
@@ -431,6 +435,77 @@ class QuranSinglePageWidget extends StatelessWidget {
             );
           },
         );
+      },
+    );
+  }
+
+  /// QCF pages 1-2 (owner 2026-12-02: «al-Baqara needs the same treatment …
+  /// banner for al-Fātiḥa and al-Baqara need to be aligned»): the same
+  /// 15-slot grid, letter size (page 3's), word gaps and banner width as
+  /// every other page; the lines stay centred as printed.
+  Widget _buildFirstTwoPagesQcf(
+    BuildContext context,
+    Size deviceSize,
+    bool isDark,
+  ) {
+    final lineWidth = deviceSize.width - 2 * QcfPage.sideInset;
+    final reference = (GetPage()..getQuran(604)).staticPages[2];
+    return FutureBuilder<void>(
+      future: QcfFontLoader.ensureFontLoaded(3),
+      builder: (context, _) {
+        final fs = QcfPage.pageFontSize(reference, lineWidth);
+        return LayoutBuilder(builder: (context, constraints) {
+          final h = constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : deviceSize.height;
+          final slotH = h / 15;
+          double bannerH = lineWidth * 403 / 3421 + 4;
+          if (bannerH > slotH * 1.4) bannerH = slotH * 1.4;
+          final surah = page.ayahs.isNotEmpty ? page.ayahs[0].surahNumber : 1;
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (page.ayahs.isNotEmpty)
+                  SizedBox(
+                    height: slotH,
+                    child: OverflowBox(
+                      minHeight: bannerH,
+                      maxHeight: bannerH,
+                      child: surahHeaderBuilder?.call(context, surah) ??
+                          SurahHeaderWidget(suraNumber: surah),
+                    ),
+                  ),
+                if (page.pageNumber == 2 && page.ayahs.isNotEmpty)
+                  SizedBox(
+                    height: slotH,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: basmallahBuilder?.call(context, surah) ??
+                          BasmallahWidget(
+                            surah,
+                            useDigitalKhatt: false,
+                            isTajweed: isTajweed,
+                            inkColor: inkColor,
+                          ),
+                    ),
+                  ),
+                for (final line in page.lines)
+                  SizedBox(
+                    width: lineWidth,
+                    height: slotH,
+                    child: _buildQuranLine(
+                      line,
+                      deviceSize,
+                      BoxFit.scaleDown,
+                      isDark,
+                      qcfFontSize: fs,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        });
       },
     );
   }

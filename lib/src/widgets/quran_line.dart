@@ -583,7 +583,10 @@ extension _QcfWordsLine on _QuranLineState {
     final fs = widget.qcfFontSize!;
     final maxW = box.maxWidth;
     final boxH = box.maxHeight.isFinite ? box.maxHeight : null;
-    final justify = QcfPage.isJustified(widget.line);
+    // Spread to the line width only when the page asks for it (BoxFit.fill);
+    // the print's centred lines (and the opening pages) stay centred.
+    final justify =
+        widget.boxFit == BoxFit.fill && QcfPage.isJustified(widget.line);
     final base = QuranTextStyles.qcfStyle(fontSize: fs, pageNumber: page);
     final ink = widget.inkColor ??
         (widget.isDark ? const Color(0xFFF2EEE6) : const Color(0xFF191718));
