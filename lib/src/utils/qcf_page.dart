@@ -20,9 +20,11 @@ class QcfPage {
 
   static const double _ref = 100;
 
-  /// Space between a QCF line and each side of its page box: the lines reach
-  /// almost to the edge (owner 2026-12-02).
-  static const double sideInset = 4;
+  /// Space between a QCF line and each side of the screen (the page view's
+  /// width): close to the edge but not stuck to it, about the reference's
+  /// margin (owner 2026-12-02: 4 was «too close … not to what it used to be»,
+  /// which was 20).
+  static const double sideInset = 10;
 
   /// The letters' size as a share of the size that would fill the line
   /// width with no room between words. Below 1 the line keeps that share of
