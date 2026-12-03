@@ -64,12 +64,16 @@ class QcfRecitePalette {
 
   static const _inkLight = Color(0xFF191718);
   static const _inkDark = Color(0xFFF2EEE6);
-  static const _emerald = Color(0xFF4E8882);
-  static const _emeraldNight = Color(0xFF95CCC6);
-  static const _red = Color(0xFFEF5350);
+  // Stronger after recitation (owner 2026-12-04: «colors of text after
+  // recitation need to be stronger, whether the teal or the red»), from the
+  // app's palette: dark teal / frost teal, blood red / the Quran error red.
+  static const _emerald = Color(0xFF00897B);
+  static const _emeraldNight = Color(0xFF80CBC4);
+  static const _red = Color(0xFFD32F2F);
+  static const _redNight = Color(0xFFEF5350);
   static const _gold = Color(0xFFB8860B);
   static const _goldNight = Color(0xFFD4A574);
-  static const _madd2 = Color(0xFF2F6B66); // the emerald, deeper
+  static const _madd2 = Color(0xFF00695C); // the emerald, deeper
   static const _maddNight = Color(0xFFB9CECE); // Frost Dew
 
   /// The words ahead: the reference's soft grey, ink at about 60%.
@@ -117,12 +121,12 @@ class QcfRecitePalette {
         if (tajweed) return _black(e) || e == _frames ? emerald : null;
         if (e == 6) return dark ? _goldNight : _gold;
         if (_madd(e)) return dark ? _maddNight : _madd2;
-        if (_grey(e)) return emerald.withValues(alpha: 0.55);
+        if (_grey(e)) return emerald.withValues(alpha: 0.75);
         return emerald;
       case QcfReciteState.wrong:
-        return _red;
+        return dark ? _redNight : _red;
       case QcfReciteState.skipped:
-        return _red.withValues(alpha: 0.6);
+        return (dark ? _redNight : _red).withValues(alpha: 0.85);
     }
   }
 
@@ -131,7 +135,7 @@ class QcfRecitePalette {
   static Color? underline(QcfReciteState state, bool tajweed) {
     if (!tajweed) return null;
     if (state == QcfReciteState.wrong) return _red;
-    if (state == QcfReciteState.skipped) return _red.withValues(alpha: 0.6);
+    if (state == QcfReciteState.skipped) return _red.withValues(alpha: 0.85);
     return null;
   }
 }

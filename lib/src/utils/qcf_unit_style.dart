@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/widgets.dart';
 
@@ -104,15 +103,40 @@ class QcfUnitStyles {
         ],
       );
     }
-    // «slightly grows the word recited» (owner 2026-12-03).
-    if (look.magnify) t = Transform.scale(scale: 1.08, child: t);
+    // The word under the glass grows (owner 2026-12-04: «focus on
+    // magnifying»), easing in and out rather than jumping.
+    t = AnimatedScale(
+      scale: look.magnify ? 1.18 : 1.0,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      child: t,
+    );
     if (look.state == QcfReciteState.hidden) {
-      // From memory: the word is there, but blurred past reading.
-      t = ImageFiltered(
-        imageFilter: ImageFilter.blur(
-            sigmaX: fontSize * 0.16, sigmaY: fontSize * 0.16),
-        child: t,
-      );
+      // From memory: the word is not drawn; a soft cloud the size of the
+      // word keeps the page's shape. A shadow, not an image filter, so it
+      // looks the same on every phone (owner 2026-12-04: on the iPhone the
+      // blurred words still read clearly).
+      t = Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+        Positioned.fill(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+                horizontal: fontSize * 0.22, vertical: fontSize * 0.68),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(fontSize),
+                boxShadow: [
+                  BoxShadow(
+                    color: ink.withValues(alpha: dark ? 0.22 : 0.16),
+                    blurRadius: fontSize * 0.55,
+                    spreadRadius: fontSize * 0.04,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Opacity(opacity: 0, child: t),
+      ]);
     }
     return t;
   }
@@ -125,12 +149,14 @@ class QcfUnitStyles {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
+          // Clear glass, not a light (owner 2026-12-04: «less bright and
+          // focus on magnifying»).
           colors: dark
-              ? const [Color(0x33FFFFFF), Color(0x14FFFFFF)]
-              : const [Color(0xE6FFFFFF), Color(0x99FFFFFF)],
+              ? const [Color(0x1FFFFFFF), Color(0x0AFFFFFF)]
+              : const [Color(0x59FFFFFF), Color(0x26FFFFFF)],
         ),
         border: Border.all(
-            color: dark ? const Color(0x59FFFFFF) : const Color(0xFFFFFFFF),
+            color: dark ? const Color(0x47FFFFFF) : const Color(0xB3FFFFFF),
             width: 1.2),
         boxShadow: [
           BoxShadow(

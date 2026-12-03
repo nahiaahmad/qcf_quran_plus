@@ -97,6 +97,13 @@ class QuranLine extends StatefulWidget {
 }
 
 class _QuranLineState extends State<QuranLine> {
+  /// The magnifier has arrived on this line (it glides in on the first frame).
+  bool _lensIn = false;
+
+  void _arriveLens() {
+    if (mounted && !_lensIn) setState(() => _lensIn = true);
+  }
+
   /// Pre-processed data (text, glyph, etc.) stored in memory
   late final List<_AyahDisplayData> _displayData;
 
@@ -737,6 +744,11 @@ extension _QcfWordsLine on _QuranLineState {
       }
     }
     final lensPad = fs * 0.22;
+    if (lensLeft == null) {
+      _lensIn = false;
+    } else if (!_lensIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _arriveLens());
+    }
     return SizedBox(
       width: maxW,
       height: boxH,
@@ -744,10 +756,17 @@ extension _QcfWordsLine on _QuranLineState {
         clipBehavior: Clip.none,
         children: [
           if (lensLeft != null)
+            // Glides like a bottom-bar bubble (owner 2026-12-04: «smoother
+            // movement like the ones used for the WhatsApp bottom nav»):
+            // on a new line it slides in from where reading enters the line
+            // (its right edge), then follows the words, widening and
+            // narrowing to each one.
             AnimatedPositioned(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              left: lensLeft - lensPad,
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutQuart,
+              left: _lensIn
+                  ? lensLeft - lensPad
+                  : maxW - lensW! - lensPad,
               width: lensW! + lensPad * 2,
               top: bandH * 0.04,
               bottom: bandH * 0.04,

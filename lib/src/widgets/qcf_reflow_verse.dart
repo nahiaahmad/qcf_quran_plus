@@ -71,7 +71,7 @@ class QcfReflowVerse extends StatelessWidget {
             textDirection: TextDirection.rtl,
             children: [
               _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH),
-              SizedBox(width: fontSize * 0.28),
+              SizedBox(width: fontSize * 0.35),
               _unit(styles, sign, null, lineH, isSign: true),
             ],
           )
@@ -83,7 +83,10 @@ class QcfReflowVerse extends StatelessWidget {
       textDirection: TextDirection.rtl,
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: fontSize * 0.28,
+      // A clear space between words (owner 2026-12-04: «in vertical layout
+      // the words are stuck to each other»): half the letter size, as a
+      // printed word space reads, not the Muṣḥaf line's tight justification.
+      spacing: fontSize * 0.5,
       runSpacing: fontSize * 0.10,
       children: children,
     );
