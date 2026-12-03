@@ -761,18 +761,18 @@ extension _QcfWordsLine on _QuranLineState {
             // on a new line it slides in from where reading enters the line
             // (its right edge), then follows the words, widening and
             // narrowing to each one.
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 420),
-              curve: Curves.easeOutQuart,
+            // Round 7 (owner 2026-12-04, «it should look like the bubble
+            // used in WhatsApp»): the edge ahead runs, the edge behind
+            // follows and settles with a little give, so the bubble
+            // stretches toward the next word and closes on it.
+            _StretchLens(
               left: _lensIn
                   ? lensLeft - lensPad
                   : maxW - lensW! - lensPad,
               width: lensW! + lensPad * 2,
               top: bandH * 0.04,
               bottom: bandH * 0.04,
-              child: DecoratedBox(
-                  decoration:
-                      QcfUnitStyles.lens(bandH, dark: widget.isDark)),
+              decoration: QcfUnitStyles.lens(bandH, dark: widget.isDark),
             ),
           Positioned.fill(
             child: OverflowBox(
@@ -805,3 +805,49 @@ extension _QcfWordsLine on _QuranLineState {
 /// One unit of a QCF line: a word (its glyph and the pause marks on it) or a
 /// verse sign, with its width and, while reciting, its look.
 typedef _QcfUnit = ({String glyphs, TextStyle style, double w, QcfWordLook? look});
+
+
+/// The magnifier's bubble: its two edges move on their own clocks. Reading
+/// runs right to left, so the left edge leads (fast) and the right edge
+/// trails (slower, with a slight overshoot): it stretches toward the next
+/// word and closes on it, like a bottom-bar bubble.
+class _StretchLens extends StatelessWidget {
+  const _StretchLens({
+    required this.left,
+    required this.width,
+    required this.top,
+    required this.bottom,
+    required this.decoration,
+  });
+
+  final double left, width, top, bottom;
+  final Decoration decoration;
+
+  static const _settle = Cubic(0.34, 1.26, 0.64, 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final right = left + width;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: left),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, l, _) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: right),
+        duration: const Duration(milliseconds: 420),
+        curve: _settle,
+        builder: (context, r, _) {
+          // Never thinner than most of the word it is on.
+          final w = (r - l).clamp(width * 0.7, double.infinity);
+          return Positioned(
+            left: l,
+            width: w,
+            top: top,
+            bottom: bottom,
+            child: DecoratedBox(decoration: decoration),
+          );
+        },
+      ),
+    );
+  }
+}

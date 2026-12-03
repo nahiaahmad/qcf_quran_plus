@@ -76,8 +76,9 @@ class QcfRecitePalette {
   static const _madd2 = Color(0xFF00695C); // the emerald, deeper
   static const _maddNight = Color(0xFFB9CECE); // Frost Dew
 
-  /// The words ahead: the reference's soft grey, ink at about 60%.
-  static const double _pendingAlpha = 0.58;
+  /// The words ahead: soft grey. Stronger in round 7 (owner 2026-12-04,
+  /// «the text color should be stronger there»): ink at about 72%.
+  static const double _pendingAlpha = 0.72;
   static const _markGrey = Color(0xFF3F4343);
   static const _clear = Color(0x00000000);
 
