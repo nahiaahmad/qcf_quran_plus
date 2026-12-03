@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'font_loader_service.dart';
 import 'qcf_page.dart';
 import 'qcf_recite.dart';
+import '../widgets/qcf_lens.dart';
 import 'quran_text_styles.dart';
 
 /// How the QCF page draws its words and verse signs at one true size, shared
@@ -105,12 +106,17 @@ class QcfUnitStyles {
     }
     // The word under the glass grows (owner 2026-12-04: «focus on
     // magnifying»), easing in and out rather than jumping.
+    // Round 8 (owner: «can the zoom in and zoom out be smoother and
+    // seamless?»): a longer, symmetric ease.
     t = AnimatedScale(
       scale: look.magnify ? 1.18 : 1.0,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeInOutCubic,
       child: t,
     );
+    if (look.lens) {
+      t = QcfLensTarget(dark: dark, fontSize: fontSize, child: t);
+    }
     if (look.state == QcfReciteState.hidden) {
       // From memory: the word is not drawn; a soft cloud the size of the
       // word keeps the page's shape. A shadow, not an image filter, so it
@@ -154,16 +160,22 @@ class QcfUnitStyles {
   /// The small glass magnifier over the word being recited (owner
   /// 2026-12-03, the reference reel): clear glass, a bright rim and a soft
   /// lift; the word inside is drawn a little larger.
-  static BoxDecoration lens(double h, {required bool dark}) => BoxDecoration(
+  static BoxDecoration lens(double h, {required bool dark, bool over = false}) =>
+      BoxDecoration(
         borderRadius: BorderRadius.circular(h),
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           // Clear glass, not a light (owner 2026-12-04: «less bright and
-          // focus on magnifying»).
-          colors: dark
-              ? const [Color(0x1FFFFFFF), Color(0x0AFFFFFF)]
-              : const [Color(0x59FFFFFF), Color(0x26FFFFFF)],
+          // focus on magnifying»). Over the word (the page-wide magnifier,
+          // round 8) it is clearer still, so the word reads through it.
+          colors: over
+              ? (dark
+                  ? const [Color(0x14FFFFFF), Color(0x05FFFFFF)]
+                  : const [Color(0x2EFFFFFF), Color(0x0DFFFFFF)])
+              : (dark
+                  ? const [Color(0x1FFFFFFF), Color(0x0AFFFFFF)]
+                  : const [Color(0x59FFFFFF), Color(0x26FFFFFF)]),
         ),
         border: Border.all(
             color: dark ? const Color(0x47FFFFFF) : const Color(0xB3FFFFFF),

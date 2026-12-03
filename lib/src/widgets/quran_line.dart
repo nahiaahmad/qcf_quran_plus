@@ -97,13 +97,6 @@ class QuranLine extends StatefulWidget {
 }
 
 class _QuranLineState extends State<QuranLine> {
-  /// The magnifier has arrived on this line (it glides in on the first frame).
-  bool _lensIn = false;
-
-  void _arriveLens() {
-    if (mounted && !_lensIn) setState(() => _lensIn = true);
-  }
-
   /// Pre-processed data (text, glyph, etc.) stored in memory
   late final List<_AyahDisplayData> _displayData;
 
@@ -723,60 +716,14 @@ extension _QcfWordsLine on _QuranLineState {
       );
     }
 
-    // Owner 2026-12-03 (the reference reel): a small glass magnifier passes
-    // over the word being recited. Its place on the line: the units run
-    // right to left from the line's right edge (justified) or from the
-    // centred block's.
-    double? lensLeft, lensW;
-    {
-      final total = inked + gap * (count - 1);
-      var x = justify ? maxW : maxW - (maxW - total) / 2;
-      outer:
-      for (final g in groups) {
-        for (final u in g.units) {
-          if (u.look?.lens == true) {
-            lensLeft = x - u.w;
-            lensW = u.w;
-            break outer;
-          }
-          x -= u.w + gap;
-        }
-      }
-    }
-    // Round 7 (owner: the magnifier «does not fully cover a long word»):
-    // the word under it is drawn 1.18× larger, so the glass covers that,
-    // and a little more.
-    final lensPad = fs * 0.24 + (lensW ?? 0) * 0.1;
-    if (lensLeft == null) {
-      _lensIn = false;
-    } else if (!_lensIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _arriveLens());
-    }
+    // The magnifier is one glass over the whole page (QcfLensOverlay, round
+    // 8): the word under it reports where it is (QcfLensTarget).
     return SizedBox(
       width: maxW,
       height: boxH,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (lensLeft != null)
-            // Glides like a bottom-bar bubble (owner 2026-12-04: «smoother
-            // movement like the ones used for the WhatsApp bottom nav»):
-            // on a new line it slides in from where reading enters the line
-            // (its right edge), then follows the words, widening and
-            // narrowing to each one.
-            // Round 7 (owner 2026-12-04, «it should look like the bubble
-            // used in WhatsApp»): the edge ahead runs, the edge behind
-            // follows and settles with a little give, so the bubble
-            // stretches toward the next word and closes on it.
-            _StretchLens(
-              left: _lensIn
-                  ? lensLeft - lensPad
-                  : maxW - lensW! - lensPad,
-              width: lensW! + lensPad * 2,
-              top: bandH * 0.04,
-              bottom: bandH * 0.04,
-              decoration: QcfUnitStyles.lens(bandH, dark: widget.isDark),
-            ),
           Positioned.fill(
             child: OverflowBox(
               minWidth: maxW,
@@ -810,47 +757,3 @@ extension _QcfWordsLine on _QuranLineState {
 typedef _QcfUnit = ({String glyphs, TextStyle style, double w, QcfWordLook? look});
 
 
-/// The magnifier's bubble: its two edges move on their own clocks. Reading
-/// runs right to left, so the left edge leads (fast) and the right edge
-/// trails (slower, with a slight overshoot): it stretches toward the next
-/// word and closes on it, like a bottom-bar bubble.
-class _StretchLens extends StatelessWidget {
-  const _StretchLens({
-    required this.left,
-    required this.width,
-    required this.top,
-    required this.bottom,
-    required this.decoration,
-  });
-
-  final double left, width, top, bottom;
-  final Decoration decoration;
-
-  static const _settle = Cubic(0.34, 1.26, 0.64, 1);
-
-  @override
-  Widget build(BuildContext context) {
-    final right = left + width;
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: left),
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-      builder: (context, l, _) => TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: right),
-        duration: const Duration(milliseconds: 420),
-        curve: _settle,
-        builder: (context, r, _) {
-          // Never thinner than most of the word it is on.
-          final w = (r - l).clamp(width * 0.7, double.infinity);
-          return Positioned(
-            left: l,
-            width: w,
-            top: top,
-            bottom: bottom,
-            child: DecoratedBox(decoration: decoration),
-          );
-        },
-      ),
-    );
-  }
-}

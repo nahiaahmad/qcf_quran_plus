@@ -17,6 +17,7 @@ import 'package:qcf_quran_plus/src/data/suwar.dart';
 export 'src/widgets/quran_page_view.dart';
 export 'src/widgets/quran_surah_list_view.dart';
 export 'src/widgets/qcf_reflow_verse.dart';
+export 'src/widgets/qcf_lens.dart';
 export 'src/utils/quran_text_styles.dart';
 export 'src/utils/font_loader_service.dart';
 export 'src/utils/dk_quran.dart';
