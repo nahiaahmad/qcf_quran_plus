@@ -115,7 +115,7 @@ class QcfReflowVerse extends StatelessWidget {
         child: styles.unit(glyphs, style, look),
       ),
     );
-    if (look?.magnify != true) return box;
+    if (look?.lens != true) return box;
     // The magnifier over the word being recited.
     return DecoratedBox(
       decoration: QcfUnitStyles.lens(lineH * 0.9, dark: isDark),

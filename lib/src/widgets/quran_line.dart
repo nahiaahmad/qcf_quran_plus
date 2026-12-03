@@ -727,7 +727,7 @@ extension _QcfWordsLine on _QuranLineState {
       outer:
       for (final g in groups) {
         for (final u in g.units) {
-          if (u.look?.magnify == true) {
+          if (u.look?.lens == true) {
             lensLeft = x - u.w;
             lensW = u.w;
             break outer;
