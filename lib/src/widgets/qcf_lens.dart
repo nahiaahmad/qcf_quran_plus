@@ -157,7 +157,7 @@ class _QcfLensOverlayState extends State<QcfLensOverlay>
     final fs = tr.fontSize;
     // The word is drawn 1.18× its box, around its centre; the glass covers
     // that and a margin.
-    final w = word.width * 1.18 + fs * 0.42;
+    final w = word.width * 1.2 + fs * 0.42;
     final h = fs * 1.5;
     return Rect.fromCenter(center: word.center, width: w, height: h);
   }

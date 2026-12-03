@@ -29,7 +29,8 @@ enum QcfReciteState {
 
 /// One word's look while reciting.
 class QcfWordLook {
-  const QcfWordLook(this.state, {this.magnify = false, this.lens = false});
+  const QcfWordLook(this.state,
+      {this.magnify = false, this.lens = false, this.scale = 1.18});
 
   final QcfReciteState state;
 
@@ -41,15 +42,20 @@ class QcfWordLook {
   /// may turn it off in Quran Settings).
   final bool lens;
 
+  /// How much a magnified word grows: 1.18 under the glass; a little more
+  /// with no glass («Glow», round 8: «the word grows smoothly»).
+  final double scale;
+
   @override
   bool operator ==(Object other) =>
       other is QcfWordLook &&
       other.state == state &&
       other.magnify == magnify &&
-      other.lens == lens;
+      other.lens == lens &&
+      other.scale == scale;
 
   @override
-  int get hashCode => Object.hash(state, magnify, lens);
+  int get hashCode => Object.hash(state, magnify, lens, scale);
 }
 
 /// The look of word [word] (its index among the verse's glyph units, verse

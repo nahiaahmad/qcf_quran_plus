@@ -109,7 +109,7 @@ class QcfUnitStyles {
     // Round 8 (owner: «can the zoom in and zoom out be smoother and
     // seamless?»): a longer, symmetric ease.
     t = AnimatedScale(
-      scale: look.magnify ? 1.18 : 1.0,
+      scale: look.magnify ? look.scale : 1.0,
       duration: const Duration(milliseconds: 360),
       curve: Curves.easeInOutCubic,
       child: t,
