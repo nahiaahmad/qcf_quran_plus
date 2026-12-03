@@ -107,6 +107,30 @@ class QcfUnitStyles {
     return t;
   }
 
+  /// The small glass magnifier over the word being recited (owner
+  /// 2026-12-03, the reference reel): clear glass, a bright rim and a soft
+  /// lift; the word inside is drawn a little larger.
+  static BoxDecoration lens(double h, {required bool dark}) => BoxDecoration(
+        borderRadius: BorderRadius.circular(h),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: dark
+              ? const [Color(0x33FFFFFF), Color(0x14FFFFFF)]
+              : const [Color(0xE6FFFFFF), Color(0x99FFFFFF)],
+        ),
+        border: Border.all(
+            color: dark ? const Color(0x59FFFFFF) : const Color(0xFFFFFFFF),
+            width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: dark ? const Color(0x66000000) : const Color(0x2E3E2723),
+            blurRadius: h * 0.22,
+            offset: Offset(0, h * 0.06),
+          ),
+        ],
+      );
+
   /// Owner 2026-12-02: the verse being recited sits under glass tinted with
   /// the reader's chosen colour (start, recitation, end). Drawn, not
   /// blurred: a frosted gradient, a light edge and a soft shadow, so it

@@ -716,27 +716,68 @@ extension _QcfWordsLine on _QuranLineState {
       );
     }
 
+    // Owner 2026-12-03 (the reference reel): a small glass magnifier passes
+    // over the word being recited. Its place on the line: the units run
+    // right to left from the line's right edge (justified) or from the
+    // centred block's.
+    double? lensLeft, lensW;
+    {
+      final total = inked + gap * (count - 1);
+      var x = justify ? maxW : maxW - (maxW - total) / 2;
+      outer:
+      for (final g in groups) {
+        for (final u in g.units) {
+          if (u.look?.magnify == true) {
+            lensLeft = x - u.w;
+            lensW = u.w;
+            break outer;
+          }
+          x -= u.w + gap;
+        }
+      }
+    }
+    final lensPad = fs * 0.22;
     return SizedBox(
       width: maxW,
       height: boxH,
-      child: OverflowBox(
-        minWidth: maxW,
-        maxWidth: maxW,
-        minHeight: 0,
-        maxHeight: double.infinity,
-        child: Row(
-          textDirection: TextDirection.rtl,
-          mainAxisAlignment:
-              justify ? MainAxisAlignment.start : MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            for (var i = 0; i < groups.length; i++) ...[
-              if (i > 0) SizedBox(width: gap),
-              group(groups[i]),
-            ],
-          ],
-        ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (lensLeft != null)
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              left: lensLeft - lensPad,
+              width: lensW! + lensPad * 2,
+              top: bandH * 0.04,
+              bottom: bandH * 0.04,
+              child: DecoratedBox(
+                  decoration:
+                      QcfUnitStyles.lens(bandH, dark: widget.isDark)),
+            ),
+          Positioned.fill(
+            child: OverflowBox(
+              minWidth: maxW,
+              maxWidth: maxW,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: Row(
+                textDirection: TextDirection.rtl,
+                mainAxisAlignment: justify
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  for (var i = 0; i < groups.length; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    group(groups[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

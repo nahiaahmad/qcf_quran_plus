@@ -104,7 +104,7 @@ class QcfReflowVerse extends StatelessWidget {
       double lineH,
       {bool isSign = false}) {
     final style = isSign ? styles.sign : styles.forLook(look);
-    return SizedBox(
+    final box = SizedBox(
       width: QcfPage.unitWidth(glyphs, styles.page, styles.fontSize),
       height: lineH,
       child: OverflowBox(
@@ -113,6 +113,15 @@ class QcfReflowVerse extends StatelessWidget {
         minHeight: 0,
         maxHeight: double.infinity,
         child: styles.unit(glyphs, style, look),
+      ),
+    );
+    if (look?.magnify != true) return box;
+    // The magnifier over the word being recited.
+    return DecoratedBox(
+      decoration: QcfUnitStyles.lens(lineH * 0.9, dark: isDark),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: fontSize * 0.2),
+        child: box,
       ),
     );
   }
