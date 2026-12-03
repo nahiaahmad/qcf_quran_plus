@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/widgets.dart';
 
 import 'font_loader_service.dart';
@@ -104,6 +106,14 @@ class QcfUnitStyles {
     }
     // «slightly grows the word recited» (owner 2026-12-03).
     if (look.magnify) t = Transform.scale(scale: 1.08, child: t);
+    if (look.state == QcfReciteState.hidden) {
+      // From memory: the word is there, but blurred past reading.
+      t = ImageFiltered(
+        imageFilter: ImageFilter.blur(
+            sigmaX: fontSize * 0.16, sigmaY: fontSize * 0.16),
+        child: t,
+      );
+    }
     return t;
   }
 

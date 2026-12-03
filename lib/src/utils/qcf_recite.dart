@@ -21,6 +21,10 @@ enum QcfReciteState {
 
   /// Left out when the reader jumped ahead: a lighter red.
   skipped,
+
+  /// Ḥifẓ, from memory (owner 2026-12-03): a word still to be said is
+  /// blurred and shows only once said.
+  hidden,
 }
 
 /// One word's look while reciting.
@@ -104,6 +108,7 @@ class QcfRecitePalette {
       // a little larger, the words read take one colour, teal, with gold
       // on the ghunna letters and a deeper teal on the madd.
       case QcfReciteState.pending:
+      case QcfReciteState.hidden:
         if (!tajweed || _black(e) || e == _frames) {
           return ink.withValues(alpha: _pendingAlpha);
         }
