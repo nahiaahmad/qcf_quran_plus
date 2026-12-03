@@ -743,7 +743,10 @@ extension _QcfWordsLine on _QuranLineState {
         }
       }
     }
-    final lensPad = fs * 0.22;
+    // Round 7 (owner: the magnifier «does not fully cover a long word»):
+    // the word under it is drawn 1.18× larger, so the glass covers that,
+    // and a little more.
+    final lensPad = fs * 0.24 + (lensW ?? 0) * 0.1;
     if (lensLeft == null) {
       _lensIn = false;
     } else if (!_lensIn) {

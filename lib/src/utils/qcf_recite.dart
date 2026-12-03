@@ -70,7 +70,9 @@ class QcfRecitePalette {
   static const _emerald = Color(0xFF00897B);
   static const _emeraldNight = Color(0xFF80CBC4);
   static const _red = Color(0xFFD32F2F);
-  static const _redNight = Color(0xFFEF5350);
+  // Round 7 (owner: «Red is not reading well» on the dark cards): the
+  // app's bright alert red.
+  static const _redNight = Color(0xFFFF6B6B);
   static const _gold = Color(0xFFB8860B);
   static const _goldNight = Color(0xFFD4A574);
   static const _madd2 = Color(0xFF00695C); // the emerald, deeper

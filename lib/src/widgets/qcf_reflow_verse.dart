@@ -86,7 +86,10 @@ class QcfReflowVerse extends StatelessWidget {
       // A clear space between words (owner 2026-12-04: «in vertical layout
       // the words are stuck to each other»): half the letter size, as a
       // printed word space reads, not the Muṣḥaf line's tight justification.
-      spacing: fontSize * 0.5,
+      // Round 7 (owner 2026-12-04: «words are too close to each other …
+      // this issue is everywhere»): a clear word space, three quarters of
+      // the letter size, on every screen that reflows a verse.
+      spacing: fontSize * 0.75,
       runSpacing: fontSize * 0.10,
       children: children,
     );
@@ -123,7 +126,9 @@ class QcfReflowVerse extends StatelessWidget {
     return DecoratedBox(
       decoration: QcfUnitStyles.lens(lineH * 0.9, dark: isDark),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: fontSize * 0.2),
+        // Room for the word magnified by 1.18 (owner: «does not fully
+        // cover a long word»).
+        padding: EdgeInsets.symmetric(horizontal: fontSize * 0.32),
         child: box,
       ),
     );
