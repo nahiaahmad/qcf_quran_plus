@@ -88,6 +88,25 @@ class QcfUnitStyles {
       overflow: TextOverflow.visible,
     );
     if (look == null) return t;
+    // Round 8 (owner 2026-12-04: «color the word not all at the same time
+    // but from the first letter to the last, like a color takeover»): a
+    // word that turns read / red fills with its colour from its first
+    // letter (the right) to its last, over the colour it had.
+    if (look.state == QcfReciteState.read ||
+        look.state == QcfReciteState.wrong ||
+        look.state == QcfReciteState.skipped) {
+      t = _ColourSweep(
+        before: Text(
+          glyphs,
+          style: forLook(const QcfWordLook(QcfReciteState.pending)),
+          textDirection: TextDirection.rtl,
+          softWrap: false,
+          maxLines: 1,
+          overflow: TextOverflow.visible,
+        ),
+        after: t,
+      );
+    }
     final line = QcfRecitePalette.underline(look.state, tajweed);
     if (line != null) {
       t = Stack(
@@ -221,4 +240,53 @@ class QcfUnitStyles {
       ],
     );
   }
+}
+
+
+/// The new colour flows across the word from its first letter (the right,
+/// in Arabic) to its last, once, when the word takes it.
+class _ColourSweep extends StatefulWidget {
+  const _ColourSweep({required this.before, required this.after});
+  final Widget before;
+  final Widget after;
+
+  @override
+  State<_ColourSweep> createState() => _ColourSweepState();
+}
+
+class _ColourSweepState extends State<_ColourSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  )..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = Curves.easeInOutCubic.transform(_c.value);
+          if (t >= 1) return widget.after;
+          return Stack(
+            alignment: Alignment.centerRight,
+            clipBehavior: Clip.none,
+            children: [
+              widget.before,
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: t,
+                  child: widget.after,
+                ),
+              ),
+            ],
+          );
+        },
+      );
 }
