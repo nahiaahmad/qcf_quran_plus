@@ -116,27 +116,37 @@ class QcfUnitStyles {
       // word keeps the page's shape. A shadow, not an image filter, so it
       // looks the same on every phone (owner 2026-12-04: on the iPhone the
       // blurred words still read clearly).
-      t = Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-        Positioned.fill(
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: fontSize * 0.22, vertical: fontSize * 0.68),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(fontSize),
-                boxShadow: [
-                  BoxShadow(
-                    color: ink.withValues(alpha: dark ? 0.22 : 0.16),
-                    blurRadius: fontSize * 0.55,
-                    spreadRadius: fontSize * 0.04,
+      // Soft grey clouds the size of each word (Nahia 2026-12-04, m4),
+      // sized to the line the word sits in, so they read the same on the
+      // Muṣḥaf page and in the verse cards.
+      final hidden = t;
+      t = LayoutBuilder(builder: (context, box) {
+        final h = box.maxHeight.isFinite ? box.maxHeight : fontSize * 1.6;
+        return Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: fontSize * 0.16, vertical: h * 0.30),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(fontSize),
+                      color: ink.withValues(alpha: dark ? 0.10 : 0.07),
+                      boxShadow: [
+                        BoxShadow(
+                          color: ink.withValues(alpha: dark ? 0.20 : 0.14),
+                          blurRadius: fontSize * 0.45,
+                        ),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
-        Opacity(opacity: 0, child: t),
-      ]);
+              Opacity(opacity: 0, child: hidden),
+            ]);
+      });
     }
     return t;
   }
