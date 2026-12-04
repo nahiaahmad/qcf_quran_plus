@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'dart:ui' show FontFeature;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import '../../qcf_quran_plus.dart';
 
@@ -132,6 +133,8 @@ class _QuranLineState extends State<QuranLine> {
     // Re-process only if the actual line data has changed
     if (oldWidget.line != widget.line) {
       _processData();
+      _wordCounts = null;
+      _built = null;
     }
   }
 
@@ -159,10 +162,59 @@ class _QuranLineState extends State<QuranLine> {
     return _buildQcf(context, null);
   }
 
+  // The line as last built, and what it was built from (heat, round 9:
+  // while the reader recites, every update rebuilt the page's fifteen
+  // lines; a line whose words look the same keeps what it built, so
+  // Flutter skips it whole).
+  Widget? _built;
+  List<Object?>? _builtFrom;
+  List<int>? _wordCounts;
+
+  List<Object?> _inputs(BoxConstraints box) {
+    final w = widget;
+    final page = w.line.ayahs.first.page;
+    final lookOf = w.wordLook;
+    final counts = _wordCounts ??= [
+      for (final ayah in w.line.ayahs)
+        () {
+          final text = ayah.qcfData.trimRight();
+          final sign = getaya_noQCF(ayah.surahNumber, ayah.ayahNumber);
+          final body = text.endsWith(sign)
+              ? text.substring(0, text.length - sign.length)
+              : text;
+          return QcfPage.words(body, page).length;
+        }(),
+    ];
+    return [
+      box.maxWidth, box.maxHeight, w.line, w.boxFit, w.isTajweed, w.isDark,
+      w.inkColor, w.paperColor, w.markerColor, w.ayahNumberFilter,
+      w.qcfFontSize, w.ayahStyle, lookOf,
+      QcfFontLoader.reciteFontsLoaded(page, w.isDark),
+      for (final h in w.bookmarks) ...[h.surah, h.verseNumber, h.color],
+      if (lookOf != null)
+        for (var i = 0; i < w.line.ayahs.length; i++)
+          for (var k = 0, f = QcfWordIndex.firstWord(w.line.ayahs[i]);
+              k < counts[i];
+              k++)
+            lookOf(w.line.ayahs[i].surahNumber, w.line.ayahs[i].ayahNumber,
+                f + k),
+    ];
+  }
+
+  Widget _buildQcfWordsOnce(BuildContext context, BoxConstraints box) {
+    final from = _inputs(box);
+    final built = _built;
+    if (built != null && listEquals(from, _builtFrom)) return built;
+    _builtFrom = from;
+    // Its own layer: a word growing or filling with colour repaints this
+    // line only, not the page.
+    return _built = RepaintBoundary(child: _buildQcfWords(context, box));
+  }
+
   Widget _buildQcf(BuildContext context, BoxConstraints? box) {
     final page = widget.line.ayahs.first.page;
     final trueSize = box != null && box.maxWidth.isFinite;
-    if (trueSize) return _buildQcfWords(context, box);
+    if (trueSize) return _buildQcfWordsOnce(context, box);
     final fs = trueSize ? widget.qcfFontSize! : 23.55;
     final gap = trueSize
         ? QcfPage.gapFor(widget.line, page, fs, box.maxWidth)

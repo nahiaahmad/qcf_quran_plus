@@ -26,14 +26,18 @@ class QcfLensTracker extends ChangeNotifier {
   bool get dark => _dark;
   double get fontSize => _fontSize;
 
+  /// The word under the glass (re)built: the glass looks where it is now
+  /// (a new word, or the same word laid out anew: a pinch, a new line).
   void claim(GlobalKey key, {required bool dark, required double fontSize}) {
-    if (identical(_key, key) && _dark == dark && _fontSize == fontSize) {
-      return;
-    }
     _key = key;
     _dark = dark;
     _fontSize = fontSize;
     notifyListeners();
+  }
+
+  /// The word may have moved on screen (its list or page scrolled).
+  void nudge() {
+    if (_key != null) notifyListeners();
   }
 
   void release(GlobalKey key) {
@@ -62,6 +66,19 @@ class QcfLensTarget extends StatefulWidget {
 
 class _QcfLensTargetState extends State<QcfLensTarget> {
   final GlobalKey _key = GlobalKey();
+  ScrollPosition? _scroll;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The glass rests while the word rests (heat, round 9); a scroll moves
+    // the word, so it wakes the glass.
+    final p = Scrollable.maybeOf(context)?.position;
+    if (!identical(p, _scroll)) {
+      _scroll?.removeListener(QcfLensTracker.instance.nudge);
+      _scroll = p?..addListener(QcfLensTracker.instance.nudge);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +93,7 @@ class _QcfLensTargetState extends State<QcfLensTarget> {
 
   @override
   void dispose() {
+    _scroll?.removeListener(QcfLensTracker.instance.nudge);
     QcfLensTracker.instance.release(_key);
     super.dispose();
   }
@@ -212,9 +230,11 @@ class _QcfLensOverlayState extends State<QcfLensOverlay>
         _paintedOpacity = _opacity;
       });
     }
-    // Still while the word and the glass rest; a word that moves (a new
-    // word, a scroll) wakes it through the tracker or the next build.
-    if (calm && QcfLensTracker.instance.key == null) _ticker.stop();
+    // Still while the word and the glass rest (heat, round 9: it ticked at
+    // the screen's rate for the whole recitation, drawing frames that
+    // changed nothing). A new word, a word laid out anew or a scroll wakes
+    // it through the tracker.
+    if (calm) _ticker.stop();
   }
 
   @override
@@ -226,8 +246,9 @@ class _QcfLensOverlayState extends State<QcfLensOverlay>
     final left = _l.x, right = math.max(_r.x, _l.x + 4);
     final top = _t.x, bottom = math.max(_b.x, _t.x + 4);
     final tr = QcfLensTracker.instance;
+    // Its own layer: the gliding glass never repaints the page under it.
     return IgnorePointer(
-      child: Stack(clipBehavior: Clip.none, children: [
+      child: RepaintBoundary(child: Stack(clipBehavior: Clip.none, children: [
         Positioned(
           left: left,
           top: top,
@@ -240,7 +261,7 @@ class _QcfLensOverlayState extends State<QcfLensOverlay>
                     dark: tr.dark, over: true)),
           ),
         ),
-      ]),
+      ])),
     );
   }
 }

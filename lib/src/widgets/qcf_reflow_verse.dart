@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../../qcf_quran_plus.dart' show getaya_noQCF;
+import '../utils/font_loader_service.dart';
 import '../utils/qcf_layout.dart';
 import '../utils/qcf_page.dart';
 import '../utils/qcf_recite.dart';
@@ -12,7 +14,7 @@ import '../utils/qcf_unit_style.dart';
 /// the page, drawn exactly as the page draws them (see [QcfUnitStyles]);
 /// only the line breaks are the screen's. Words wrap right to left and
 /// never break inside.
-class QcfReflowVerse extends StatelessWidget {
+class QcfReflowVerse extends StatefulWidget {
   const QcfReflowVerse({
     super.key,
     required this.surah,
@@ -43,9 +45,57 @@ class QcfReflowVerse extends StatelessWidget {
   final QcfWordLookFn? wordLook;
 
   @override
+  State<QcfReflowVerse> createState() => _QcfReflowVerseState();
+}
+
+class _QcfReflowVerseState extends State<QcfReflowVerse> {
+  // The verse as last built, and what it was built from (heat, round 9:
+  // a verse whose words look the same keeps what it built).
+  Widget? _built;
+  List<Object?>? _builtFrom;
+
+  @override
   Widget build(BuildContext context) {
-    final v = QcfLayout.verseGlyphs(surah, ayah);
+    final w = widget;
+    final v = QcfLayout.verseGlyphs(w.surah, w.ayah);
     if (v == null) return const SizedBox.shrink();
+    final lookOf = w.wordLook;
+    final from = <Object?>[
+      w.surah, w.ayah, w.fontSize, w.isTajweed, w.isDark, w.inkColor,
+      w.paperColor, w.signFilter, w.tint, lookOf,
+      QcfFontLoader.reciteFontsLoaded(v.page, w.isDark),
+      if (lookOf != null)
+        for (var k = 0; k < _wordCount(v); k++) lookOf(w.surah, w.ayah, k),
+    ];
+    final built = _built;
+    if (built != null && listEquals(from, _builtFrom)) return built;
+    _builtFrom = from;
+    // Its own layer: a word growing or filling with colour repaints this
+    // verse only.
+    return _built = RepaintBoundary(child: _build(context, v));
+  }
+
+  int? _count;
+  int _wordCount(({String glyphs, int page}) v) => _count ??= () {
+        final sign = getaya_noQCF(widget.surah, widget.ayah);
+        final body = v.glyphs.endsWith(sign)
+            ? v.glyphs.substring(0, v.glyphs.length - sign.length)
+            : v.glyphs;
+        return QcfPage.words(body, v.page).length;
+      }();
+
+  @override
+  void didUpdateWidget(covariant QcfReflowVerse old) {
+    super.didUpdateWidget(old);
+    if (old.surah != widget.surah || old.ayah != widget.ayah) _count = null;
+  }
+
+  Widget _build(BuildContext context, ({String glyphs, int page}) v) {
+    final surah = widget.surah, ayah = widget.ayah;
+    final fontSize = widget.fontSize, isTajweed = widget.isTajweed;
+    final isDark = widget.isDark, inkColor = widget.inkColor;
+    final paperColor = widget.paperColor, signFilter = widget.signFilter;
+    final tint = widget.tint, wordLook = widget.wordLook;
     final styles = QcfUnitStyles(
       page: v.page,
       fontSize: fontSize,
