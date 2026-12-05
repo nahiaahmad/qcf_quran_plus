@@ -702,8 +702,17 @@ extension _QcfWordsLine on _QuranLineState {
       if (units.isNotEmpty) groups.add((ayah: ayah, units: units));
     }
     final count = groups.fold<int>(0, (n, g) => n + g.units.length);
+    // Round 10 (owner 2026-12-05: the growing word covered its neighbours):
+    // the word that grows (Glow, no glass) takes its grown width on the
+    // line, and the gaps give it room — the words beside it slide apart
+    // while it grows, with the same timing, so the line stays its width.
+    double grown(_QcfUnit u) {
+      final l = u.look;
+      return l != null && l.magnify && !l.lens ? u.w * l.scale : u.w;
+    }
+
     final inked = groups.fold<double>(
-        0, (n, g) => n + g.units.fold<double>(0, (m, u) => m + u.w));
+        0, (n, g) => n + g.units.fold<double>(0, (m, u) => m + grown(u)));
     // A justified line shares its spare width out between all its units; a
     // centred line keeps a natural gap.
     final gap = justify && count > 1
@@ -717,13 +726,13 @@ extension _QcfWordsLine on _QuranLineState {
       final tint = highlight != null && highlight.color != Colors.transparent
           ? highlight.color
           : null;
-      final width = g.units.fold<double>(0, (n, u) => n + u.w) +
+      final width = g.units.fold<double>(0, (n, u) => n + grown(u)) +
           gap * (g.units.length - 1);
       return GestureDetector(
         onLongPressStart: (d) =>
             widget.onLongPress?.call(ayah.surahNumber, ayah.ayahNumber, d),
-        child: SizedBox(
-          width: width,
+        child: _slide(
+          width,
           height: bandH,
           child: Stack(
             clipBehavior: Clip.none,
@@ -742,8 +751,6 @@ extension _QcfWordsLine on _QuranLineState {
                 ),
               Positioned.fill(
                 child: OverflowBox(
-                  minWidth: width,
-                  maxWidth: width,
                   minHeight: 0,
                   maxHeight: double.infinity,
                   child: Row(
@@ -751,11 +758,14 @@ extension _QcfWordsLine on _QuranLineState {
                     mainAxisSize: MainAxisSize.max,
                     children: [
                       for (var i = 0; i < g.units.length; i++) ...[
-                        if (i > 0) SizedBox(width: gap),
-                        SizedBox(
-                          width: g.units[i].w,
-                          child: styles.unit(g.units[i].glyphs,
-                              g.units[i].style, g.units[i].look),
+                        if (i > 0) _slide(gap),
+                        _slide(
+                          grown(g.units[i]),
+                          child: SizedBox(
+                            width: g.units[i].w,
+                            child: styles.unit(g.units[i].glyphs,
+                                g.units[i].style, g.units[i].look),
+                          ),
                         ),
                       ],
                     ],
@@ -791,7 +801,7 @@ extension _QcfWordsLine on _QuranLineState {
                 mainAxisSize: MainAxisSize.max,
                 children: [
                   for (var i = 0; i < groups.length; i++) ...[
-                    if (i > 0) SizedBox(width: gap),
+                    if (i > 0) _slide(gap),
                     group(groups[i]),
                   ],
                 ],
@@ -803,6 +813,19 @@ extension _QcfWordsLine on _QuranLineState {
     );
   }
 }
+
+/// A width on a QCF line that moves with the growing word (round 10): the
+/// same duration and curve as its AnimatedScale, so the word, its slot and
+/// the gaps move as one and the line's width never changes on the way.
+Widget _slide(double width, {double? height, Widget? child}) =>
+    AnimatedContainer(
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeInOutCubic,
+      width: width,
+      height: height ?? (child == null ? 0 : null),
+      alignment: child == null ? null : Alignment.center,
+      child: child,
+    );
 
 /// One unit of a QCF line: a word (its glyph and the pause marks on it) or a
 /// verse sign, with its width and, while reciting, its look.
