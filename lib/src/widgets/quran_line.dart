@@ -730,8 +730,11 @@ extension _QcfWordsLine on _QuranLineState {
             children: [
               // One band per verse piece across its words and their gaps,
               // nearly the whole line slot (never cut to the letters).
+              // Keyed: a band coming or going never builds the words anew,
+              // so a growing word keeps easing (hand test 3).
               if (tint != null)
                 Positioned(
+                  key: const ValueKey('band'),
                   left: -3,
                   right: -3,
                   top: bandH * 0.05,
@@ -741,6 +744,7 @@ extension _QcfWordsLine on _QuranLineState {
                           dark: widget.isDark)),
                 ),
               Positioned.fill(
+                key: const ValueKey('words'),
                 child: OverflowBox(
                   minWidth: width,
                   maxWidth: width,
@@ -755,7 +759,8 @@ extension _QcfWordsLine on _QuranLineState {
                         SizedBox(
                           width: g.units[i].w,
                           child: styles.unit(g.units[i].glyphs,
-                              g.units[i].style, g.units[i].look),
+                              g.units[i].style, g.units[i].look,
+                              reciting: widget.wordLook != null),
                         ),
                       ],
                     ],

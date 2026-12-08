@@ -78,7 +78,10 @@ class QcfUnitStyles {
   }
 
   /// One unit's glyphs; a recited word may be magnified or underlined.
-  Widget unit(String glyphs, TextStyle style, QcfWordLook? look) {
+  /// [reciting]: the page shows a recitation, so a word with no look of its
+  /// own (the page's ink) keeps the same shape as the others.
+  Widget unit(String glyphs, TextStyle style, QcfWordLook? look,
+      {bool reciting = false}) {
     Widget t = Text(
       glyphs,
       style: style,
@@ -87,7 +90,18 @@ class QcfUnitStyles {
       maxLines: 1,
       overflow: TextOverflow.visible,
     );
-    if (look == null) return t;
+    if (look == null) {
+      if (!reciting) return t;
+      // Hand test 3 (owner 2026-12-07: «growing differently in Khatma»):
+      // every word of a recited page is the same shape, so the word that
+      // grows or shrinks keeps its animation instead of being built anew.
+      return AnimatedScale(
+        scale: 1.0,
+        duration: const Duration(milliseconds: 360),
+        curve: Curves.easeInOutCubic,
+        child: t,
+      );
+    }
     // Round 8 (owner 2026-12-04: «color the word not all at the same time
     // but from the first letter to the last, like a color takeover»): a
     // word that turns read / red fills with its colour from its first
@@ -123,6 +137,15 @@ class QcfUnitStyles {
         ],
       );
     }
+    // Who the word is for the glass and for a zoomed reader sits inside the
+    // growing, so the growing itself is never built anew (hand test 3).
+    if (look.lens) {
+      t = QcfLensTarget(dark: dark, fontSize: fontSize, child: t);
+    }
+    if (look.state == QcfReciteState.current) {
+      // Where the word you are on is, for a zoomed reader (round 11).
+      t = QcfCurrentTarget(child: t);
+    }
     // The word under the glass grows (owner 2026-12-04: «focus on
     // magnifying»), easing in and out rather than jumping.
     // Round 8 (owner: «can the zoom in and zoom out be smoother and
@@ -133,9 +156,6 @@ class QcfUnitStyles {
       curve: Curves.easeInOutCubic,
       child: t,
     );
-    if (look.lens) {
-      t = QcfLensTarget(dark: dark, fontSize: fontSize, child: t);
-    }
     if (look.state == QcfReciteState.hidden) {
       // From memory: the word is not drawn; a soft cloud the size of the
       // word keeps the page's shape. A shadow, not an image filter, so it

@@ -144,15 +144,18 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
       children: children,
     );
     final t = tint;
-    if (t == null) {
-      return Padding(
-          padding: EdgeInsets.symmetric(vertical: fontSize * 0.2), child: wrap);
-    }
-    return Container(
-      padding: EdgeInsets.symmetric(
-          horizontal: fontSize * 0.35, vertical: fontSize * 0.2),
-      decoration: QcfUnitStyles.glass(t, lineH, dark: isDark),
-      child: wrap,
+    // One shape with or without the band (hand test 3): a band coming or
+    // going never builds the words anew, so a growing word keeps easing.
+    return DecoratedBox(
+      decoration: t == null
+          ? const BoxDecoration()
+          : QcfUnitStyles.glass(t, lineH, dark: isDark),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+            horizontal: t == null ? 0 : fontSize * 0.35,
+            vertical: fontSize * 0.2),
+        child: wrap,
+      ),
     );
   }
 
@@ -168,7 +171,8 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
         maxWidth: double.infinity,
         minHeight: 0,
         maxHeight: double.infinity,
-        child: styles.unit(glyphs, style, look),
+        child: styles.unit(glyphs, style, look,
+            reciting: widget.wordLook != null),
       ),
     );
     // The magnifier is the page-wide QcfLensOverlay (round 8).

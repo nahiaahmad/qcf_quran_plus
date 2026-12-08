@@ -99,6 +99,64 @@ class _QcfLensTargetState extends State<QcfLensTarget> {
   }
 }
 
+/// The word you are on, with or without the glass (owner 2026-12-07,
+/// hand test 2: «in zoom mode the word needs to fit in»): a reader zoomed
+/// into the page reads where it is and keeps it in view.
+class QcfCurrentWord extends ChangeNotifier {
+  QcfCurrentWord._();
+  static final QcfCurrentWord instance = QcfCurrentWord._();
+
+  GlobalKey? _key;
+  GlobalKey? get key => _key;
+
+  /// Its box on screen, or null when it is not laid out.
+  Rect? get rect {
+    final box = _key?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    // As drawn: the word grows inside its own box.
+    return MatrixUtils.transformRect(
+        box.getTransformTo(null), Offset.zero & box.size);
+  }
+
+  void _claim(GlobalKey key) {
+    if (identical(_key, key)) return;
+    _key = key;
+    notifyListeners();
+  }
+
+  void _release(GlobalKey key) {
+    if (!identical(_key, key)) return;
+    _key = null;
+  }
+}
+
+/// The word you are on: it tells [QcfCurrentWord] where it is.
+class QcfCurrentTarget extends StatefulWidget {
+  const QcfCurrentTarget({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<QcfCurrentTarget> createState() => _QcfCurrentTargetState();
+}
+
+class _QcfCurrentTargetState extends State<QcfCurrentTarget> {
+  final GlobalKey _key = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) QcfCurrentWord.instance._claim(_key);
+    });
+    return KeyedSubtree(key: _key, child: widget.child);
+  }
+
+  @override
+  void dispose() {
+    QcfCurrentWord.instance._release(_key);
+    super.dispose();
+  }
+}
+
 /// The one magnifier glass, over a page or a verse list. Place it in a
 /// [Stack] above the text ([Positioned.fill]); it never takes a touch.
 ///
@@ -170,8 +228,12 @@ class _QcfLensOverlayState extends State<QcfLensOverlay>
     if (ctx == null || me is! RenderBox || !me.hasSize) return null;
     final box = ctx.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    final tl = me.globalToLocal(box.localToGlobal(Offset.zero));
-    final word = tl & box.size;
+    // Its centre as drawn (it grows around it), at its own size.
+    final centre = MatrixUtils.transformRect(
+            box.getTransformTo(me), Offset.zero & box.size)
+        .center;
+    final word = Rect.fromCenter(
+        center: centre, width: box.size.width, height: box.size.height);
     final fs = tr.fontSize;
     // The word is drawn 1.18× its box, around its centre; the glass covers
     // that and a margin.
