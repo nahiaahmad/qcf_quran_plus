@@ -150,9 +150,13 @@ class _QuranLineState extends State<QuranLine> {
     if (widget.useDigitalKhatt) return _buildDigitalKhatt(context);
     if (widget.qcfFontSize != null) {
       final looks = widget.wordLookListenable;
-      if (looks != null) {
+      final night = widget.isDark && widget.isTajweed;
+      if (night) QcfFontLoader.wantNightFont(widget.line.ayahs.first.page);
+      if (looks != null || night) {
         return ListenableBuilder(
-          listenable: looks,
+          listenable: night
+              ? Listenable.merge([looks, QcfFontLoader.lateNightFonts])
+              : looks!,
           builder: (context, _) => LayoutBuilder(
               builder: (context, box) => _buildQcf(context, box)),
         );
@@ -190,6 +194,7 @@ class _QuranLineState extends State<QuranLine> {
       w.inkColor, w.paperColor, w.markerColor, w.ayahNumberFilter,
       w.qcfFontSize, w.ayahStyle, lookOf,
       QcfFontLoader.reciteFontsLoaded(page, w.isDark),
+      w.isDark && w.isTajweed && QcfFontLoader.nightFontLoaded(page),
       for (final h in w.bookmarks) ...[h.surah, h.verseNumber, h.color],
       if (lookOf != null)
         for (var i = 0; i < w.line.ayahs.length; i++)
@@ -234,28 +239,7 @@ class _QuranLineState extends State<QuranLine> {
 
     ColorFilter? textFilter;
     if (widget.isDark && widget.isTajweed) {
-      textFilter = const ColorFilter.matrix([
-        -1,
-        0,
-        0,
-        0,
-        255,
-        0,
-        -1,
-        0,
-        0,
-        255,
-        0,
-        0,
-        -1,
-        0,
-        255,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]);
+      textFilter = QcfPage.invertFilter;
     } else if (widget.isDark && !widget.isTajweed) {
       textFilter = ColorFilter.mode(
           trueSize ? (widget.inkColor ?? Colors.white) : Colors.white,
@@ -310,28 +294,7 @@ class _QuranLineState extends State<QuranLine> {
                 .merge(
                   TextStyle(
                     foreground: Paint()
-                      ..colorFilter = const ColorFilter.matrix([
-                        -1,
-                        0,
-                        0,
-                        0,
-                        255,
-                        0,
-                        -1,
-                        0,
-                        0,
-                        255,
-                        0,
-                        0,
-                        -1,
-                        0,
-                        255,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                      ]),
+                      ..colorFilter = QcfPage.invertFilter,
                   ),
                 );
           }

@@ -30,13 +30,19 @@ class QcfUnitStyles {
         paper ?? (dark ? const Color(0xFF121212) : const Color(0xFFFFFFFF));
     TextStyle painted(ColorFilter? f) =>
         f == null ? base : base.copyWith(foreground: Paint()..colorFilter = f);
+    // The dark tajwīd page draws from its own palette copy of the font; until
+    // that is registered, the font's colours with light and dark exchanged.
+    final night = tajweed && dark && QcfFontLoader.nightFontLoaded(page);
     final ColorFilter? textFilter = tajweed
-        ? (dark ? QcfPage.invertFilter : null)
+        ? (dark && !night ? QcfPage.invertFilter : null)
         : QcfPage.inkPaperFilter(i, p);
     final ColorFilter? sign =
         signFilter ?? (dark ? QcfPage.invertFilter : null);
     return QcfUnitStyles._(page, fontSize, tajweed, dark, i, p, base,
-        painted(textFilter), painted(sign));
+        night
+            ? base.copyWith(fontFamily: QcfFontLoader.nightFamily(page))
+            : painted(textFilter),
+        painted(sign));
   }
 
   QcfUnitStyles._(this.page, this.fontSize, this.tajweed, this.dark, this.ink,

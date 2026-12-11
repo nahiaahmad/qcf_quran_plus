@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:archive/archive.dart';
 import 'package:path_provider/path_provider.dart';
@@ -225,6 +227,65 @@ class QcfFontLoader {
     });
   }
 
+  // ================= DARK TAJWĪD PAGE =================
+  // Owner 2026-12-11: on a dark page every tajwīd rule keeps the colour of
+  // the key (see [QcfNightPalette]): an in-memory palette copy of the page
+  // font, made only once a reader uses the dark page with tajwīd colours.
+
+  static final Map<int, Future<void>> _nightTasks = {};
+  static final Set<int> _nightLoaded = {};
+
+  /// Set once a dark tajwīd page is asked for: from then on a page's night
+  /// copy is registered together with its font, before the page is shown.
+  static bool nightWanted = false;
+
+  /// Counts the night copies that came after their page was already shown,
+  /// so a line drawn without one draws itself again.
+  static final ValueNotifier<int> lateNightFonts = ValueNotifier<int>(0);
+
+  /// The font family of page [page] for the dark page with tajwīd colours.
+  static String nightFamily(int page) =>
+      'QCF4_night_${page.toString().padLeft(3, '0')}';
+
+  /// Whether the dark tajwīd copy of [page] is registered.
+  static bool nightFontLoaded(int page) => _nightLoaded.contains(page);
+
+  /// Registers the dark tajwīd copy of [page] (once; safe to call often).
+  static Future<void> ensureNightFont(int page) {
+    nightWanted = true;
+    if (_nightLoaded.contains(page)) return Future.value();
+    return _nightTasks.putIfAbsent(page, () async {
+      try {
+        // The page's own font first: it brings the night copy along, unless
+        // it was registered before anyone asked for one.
+        await ensureFontLoaded(page);
+        if (!_nightLoaded.contains(page)) {
+          await _registerNight(page, await _fontBytes(page));
+        }
+        lateNightFonts.value++;
+      } finally {
+        _nightTasks.remove(page);
+      }
+    });
+  }
+
+  /// A dark tajwīd line of [page] is being drawn: fetch its copy if missing.
+  static void wantNightFont(int page) {
+    if (_nightLoaded.contains(page) || _nightTasks.containsKey(page)) return;
+    unawaited(ensureNightFont(page).catchError((Object e) {
+      debugPrint('QCF night font $page: $e');
+    }));
+  }
+
+  static Future<void> _registerNight(int page, Uint8List bytes) async {
+    if (_nightLoaded.contains(page)) return;
+    final loader = FontLoader(nightFamily(page));
+    loader.addFont(Future.value(ByteData.view(
+        withPaletteColors(bytes, QcfNightPalette.colour).buffer)));
+    await loader.load();
+    _nightLoaded.add(page);
+  }
+
   /// The page font's bytes (from disk when kept there, else the bundle).
   static Future<Uint8List> _fontBytes(int pageNumber) async {
     final fontName = _getFontName(pageNumber);
@@ -339,6 +400,7 @@ class QcfFontLoader {
     plain.addFont(Future.value(
         ByteData.view(withPaletteAlpha(fontBytes, {framesPaletteEntry: 0}).buffer)));
     await plain.load();
+    if (nightWanted) await _registerNight(pageNumber, fontBytes);
   }
 
   /// ================= HELPERS =================

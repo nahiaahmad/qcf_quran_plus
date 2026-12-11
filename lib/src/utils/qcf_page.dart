@@ -97,11 +97,14 @@ class QcfPage {
     ]);
   }
 
-  /// Dark mode for coloured QCF text: colours inverted.
+  /// Dark mode for coloured QCF text: light and dark change places and every
+  /// hue stays itself (owner 2026-12-11; plain inversion turned green into
+  /// pink). The page draws from its own night palette ([QcfNightPalette]);
+  /// this stands in until that copy of the font is registered.
   static const ColorFilter invertFilter = ColorFilter.matrix([
-    -1, 0, 0, 0, 255, //
-    0, -1, 0, 0, 255, //
-    0, 0, -1, 0, 255, //
+    0.402, -1.174, -0.228, 0, 255, //
+    -0.598, -0.174, -0.228, 0, 255, //
+    -0.598, -1.174, 0.772, 0, 255, //
     0, 0, 0, 1, 0,
   ]);
 

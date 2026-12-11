@@ -101,28 +101,7 @@ class QuranSurahListView extends StatelessWidget {
     ColorFilter? textFilter;
     if (isDarkMode && isTajweed) {
       // Inverts brightness for dark mode while preserving the distinct Tajweed color hues
-      textFilter = const ColorFilter.matrix([
-        -1,
-        0,
-        0,
-        0,
-        255,
-        0,
-        -1,
-        0,
-        0,
-        255,
-        0,
-        0,
-        -1,
-        0,
-        255,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]);
+      textFilter = QcfPage.invertFilter;
     } else if (isDarkMode && !isTajweed) {
       // Forces all text to be pure white
       textFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn);
@@ -213,28 +192,7 @@ class QuranSurahListView extends StatelessWidget {
                 .merge(
                   TextStyle(
                     foreground: Paint()
-                      ..colorFilter = const ColorFilter.matrix([
-                        -1,
-                        0,
-                        0,
-                        0,
-                        255,
-                        0,
-                        -1,
-                        0,
-                        0,
-                        255,
-                        0,
-                        0,
-                        -1,
-                        0,
-                        255,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                      ]),
+                      ..colorFilter = QcfPage.invertFilter,
                   ),
                 );
           } else {

@@ -113,6 +113,8 @@ class QcfRecitePalette {
           : (dark ? _inkDark : _markGrey);
     }
     if (e == _frames && !tajweed) return _clear;
+    // On a dark tajwīd page the rules keep the same colours while reciting.
+    final night = tajweed && dark ? QcfNightPalette.rule(e) : null;
     switch (state) {
       case QcfReciteState.current:
         return null;
@@ -125,9 +127,10 @@ class QcfRecitePalette {
         if (!tajweed || _black(e) || e == _frames) {
           return ink.withValues(alpha: _pendingAlpha);
         }
-        return native.withValues(alpha: native.a * _pendingAlpha);
+        final own = night ?? native;
+        return own.withValues(alpha: own.a * _pendingAlpha);
       case QcfReciteState.read:
-        if (tajweed) return _black(e) || e == _frames ? emerald : null;
+        if (tajweed) return _black(e) || e == _frames ? emerald : night;
         if (e == 6) return dark ? _goldNight : _gold;
         if (_madd(e)) return dark ? _maddNight : _madd2;
         if (_grey(e)) return emerald.withValues(alpha: 0.75);
@@ -147,6 +150,41 @@ class QcfRecitePalette {
     if (state == QcfReciteState.skipped) return _red.withValues(alpha: 0.85);
     return null;
   }
+}
+
+/// The tajwīd colours on a dark page (owner 2026-12-11). The dark page used
+/// to turn the whole palette into its opposite, so ghunna's green came out
+/// pink and the orange and blue rules changed places: the page contradicted
+/// its own colour key. Now every rule keeps the key's colour. Three are too
+/// dark to read on a dark page (madd lāzim's deep red, madd before a hamza,
+/// tafkhīm's blue): they keep their hue and are lifted, and madd lāzim stays
+/// the darker of the two reds, as in the key. The ink is white and the
+/// silent letters dim, as before.
+class QcfNightPalette {
+  QcfNightPalette._();
+
+  /// The colour of a tajwīd rule's palette entry [e], or null if the entry
+  /// is not a rule (ink, silent letters, pause frames, the verse sign).
+  static Color? rule(int e) => switch (e) {
+        3 => const Color(0xFFD02E22), // madd lāzim (key B50000)
+        4 => const Color(0xFFFF7B00), // madd ʿāriḍ, the key's own
+        5 => const Color(0xFFCE9E00), // small madd letters, the key's own
+        6 => const Color(0xFF09B000), // ghunna, ikhfāʾ, the key's own
+        7 => const Color(0xFF5F75FE), // tafkhīm (key 3F48E6)
+        8 => const Color(0xFF2FADFF), // qalqala, the key's own
+        9 => const Color(0xFFFE4435), // madd before a hamza (key F40000)
+        _ => null,
+      };
+
+  /// The colour of palette entry [e] on the dark tajwīd page; [native] is
+  /// the font's own colour.
+  static Color colour(int e, Color native) =>
+      rule(e) ??
+      Color.from(
+          alpha: native.a,
+          red: 1 - native.r,
+          green: 1 - native.g,
+          blue: 1 - native.b);
 }
 
 /// Where a verse piece's words start among its verse's words.

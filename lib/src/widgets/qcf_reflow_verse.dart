@@ -56,14 +56,24 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
 
   @override
   Widget build(BuildContext context) {
-    final w = widget;
-    final v = QcfLayout.verseGlyphs(w.surah, w.ayah);
+    final v = QcfLayout.verseGlyphs(widget.surah, widget.ayah);
     if (v == null) return const SizedBox.shrink();
+    if (!widget.isDark || !widget.isTajweed) return _buildOnce(context, v);
+    QcfFontLoader.wantNightFont(v.page);
+    return ListenableBuilder(
+      listenable: QcfFontLoader.lateNightFonts,
+      builder: (context, _) => _buildOnce(context, v),
+    );
+  }
+
+  Widget _buildOnce(BuildContext context, ({String glyphs, int page}) v) {
+    final w = widget;
     final lookOf = w.wordLook;
     final from = <Object?>[
       w.surah, w.ayah, w.fontSize, w.isTajweed, w.isDark, w.inkColor,
       w.paperColor, w.signFilter, w.tint, lookOf,
       QcfFontLoader.reciteFontsLoaded(v.page, w.isDark),
+      w.isDark && w.isTajweed && QcfFontLoader.nightFontLoaded(v.page),
       if (lookOf != null)
         for (var k = 0; k < _wordCount(v); k++) lookOf(w.surah, w.ayah, k),
     ];
