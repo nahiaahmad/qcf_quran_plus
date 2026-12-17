@@ -32,6 +32,7 @@ class QuranLine extends StatefulWidget {
     this.paperColor,
     this.wordLook,
     this.wordLookListenable,
+    this.onWrongWordLongPress,
   });
 
   final Line line;
@@ -92,6 +93,10 @@ class QuranLine extends StatefulWidget {
 
   /// Rebuilds the line when the recitation looks change.
   final Listenable? wordLookListenable;
+
+  /// QCF true size only: a long press on a word drawn wrong (red). Null: the
+  /// whole verse piece answers [onLongPress], as before.
+  final QcfWrongWordLongPressFn? onWrongWordLongPress;
 
   @override
   State<QuranLine> createState() => _QuranLineState();
@@ -682,6 +687,8 @@ extension _QcfWordsLine on _QuranLineState {
           : null;
       final width = g.units.fold<double>(0, (n, u) => n + u.w) +
           gap * (g.units.length - 1);
+      final onWrong = widget.onWrongWordLongPress;
+      final firstWord = QcfWordIndex.firstWord(ayah);
       return GestureDetector(
         onLongPressStart: (d) =>
             widget.onLongPress?.call(ayah.surahNumber, ayah.ayahNumber, d),
@@ -719,11 +726,18 @@ extension _QcfWordsLine on _QuranLineState {
                     children: [
                       for (var i = 0; i < g.units.length; i++) ...[
                         if (i > 0) SizedBox(width: gap),
-                        SizedBox(
-                          width: g.units[i].w,
-                          child: styles.unit(g.units[i].glyphs,
-                              g.units[i].style, g.units[i].look,
-                              reciting: widget.wordLook != null),
+                        _wrongWordHold(
+                          onWrong,
+                          g.units[i].look,
+                          ayah.surahNumber,
+                          ayah.ayahNumber,
+                          firstWord + i,
+                          SizedBox(
+                            width: g.units[i].w,
+                            child: styles.unit(g.units[i].glyphs,
+                                g.units[i].style, g.units[i].look,
+                                reciting: widget.wordLook != null),
+                          ),
                         ),
                       ],
                     ],
@@ -776,4 +790,15 @@ extension _QcfWordsLine on _QuranLineState {
 /// verse sign, with its width and, while reciting, its look.
 typedef _QcfUnit = ({String glyphs, TextStyle style, double w, QcfWordLook? look});
 
-
+/// [child], answering a long press of its own when it is a word drawn wrong
+/// and [onWrong] is set: that press never reaches the verse piece's
+/// [QuranLine.onLongPress] (the inner detector wins the gesture).
+Widget _wrongWordHold(QcfWrongWordLongPressFn? onWrong, QcfWordLook? look,
+    int surah, int ayah, int word, Widget child) {
+  if (onWrong == null || look?.state != QcfReciteState.wrong) return child;
+  return GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onLongPressStart: (d) => onWrong(surah, ayah, word, d),
+    child: child,
+  );
+}

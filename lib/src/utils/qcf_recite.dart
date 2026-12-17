@@ -1,5 +1,7 @@
 import 'dart:ui' show Color;
 
+import 'package:flutter/gestures.dart' show LongPressStartDetails;
+
 import '../models/ayah.dart';
 import 'font_loader_service.dart';
 import 'qcf_layout.dart';
@@ -61,6 +63,13 @@ class QcfWordLook {
 /// The look of word [word] (its index among the verse's glyph units, verse
 /// sign left out) of verse [surah]:[ayah], or null for the page's own look.
 typedef QcfWordLookFn = QcfWordLook? Function(int surah, int ayah, int word);
+
+/// A long press on a word drawn [QcfReciteState.wrong] (a recitation slip):
+/// its verse and its [word] index, counted as for [QcfWordLookFn] (owner
+/// 2026-12-16, «long press on the red wrong word»). A long press anywhere
+/// else on the verse still goes to the page's own `onLongPress`.
+typedef QcfWrongWordLongPressFn = void Function(
+    int surah, int ayah, int word, LongPressStartDetails details);
 
 /// The recitation colours, as the owner approved them in mockup v3 (app
 /// colours: ink #191718, emerald #4E8882, error #EF5350, gold #B8860B,

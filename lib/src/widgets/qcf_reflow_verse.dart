@@ -27,6 +27,7 @@ class QcfReflowVerse extends StatefulWidget {
     this.signFilter,
     this.tint,
     this.wordLook,
+    this.onWrongWordLongPress,
   });
 
   final int surah;
@@ -43,6 +44,10 @@ class QcfReflowVerse extends StatefulWidget {
 
   /// Each word's recitation look (see [QuranLine.wordLook]).
   final QcfWordLookFn? wordLook;
+
+  /// A long press on a word drawn wrong (see
+  /// [QuranLine.onWrongWordLongPress]); elsewhere the verse's own detector.
+  final QcfWrongWordLongPressFn? onWrongWordLongPress;
 
   @override
   State<QcfReflowVerse> createState() => _QcfReflowVerseState();
@@ -71,7 +76,7 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
     final lookOf = w.wordLook;
     final from = <Object?>[
       w.surah, w.ayah, w.fontSize, w.isTajweed, w.isDark, w.inkColor,
-      w.paperColor, w.signFilter, w.tint, lookOf,
+      w.paperColor, w.signFilter, w.tint, lookOf, w.onWrongWordLongPress,
       QcfFontLoader.reciteFontsLoaded(v.page, w.isDark),
       w.isDark && w.isTajweed && QcfFontLoader.nightFontLoaded(v.page),
       if (lookOf != null)
@@ -130,13 +135,13 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
             mainAxisSize: MainAxisSize.min,
             textDirection: TextDirection.rtl,
             children: [
-              _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH),
+              _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH, word: k),
               SizedBox(width: fontSize * 0.35),
               _unit(styles, sign, null, lineH, isSign: true),
             ],
           )
         else
-          _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH),
+          _unit(styles, words[k], wordLook?.call(surah, ayah, k), lineH, word: k),
       if (hasSign && words.isEmpty) _unit(styles, sign, null, lineH, isSign: true),
     ];
     final wrap = Wrap(
@@ -171,7 +176,7 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
 
   Widget _unit(QcfUnitStyles styles, String glyphs, QcfWordLook? look,
       double lineH,
-      {bool isSign = false}) {
+      {bool isSign = false, int? word}) {
     final style = isSign ? styles.sign : styles.forLook(look);
     final box = SizedBox(
       width: QcfPage.unitWidth(glyphs, styles.page, styles.fontSize),
@@ -186,6 +191,14 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
       ),
     );
     // The magnifier is the page-wide QcfLensOverlay (round 8).
-    return box;
+    final onWrong = widget.onWrongWordLongPress;
+    if (onWrong == null || word == null || look?.state != QcfReciteState.wrong) {
+      return box;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: (d) => onWrong(widget.surah, widget.ayah, word, d),
+      child: box,
+    );
   }
 }

@@ -60,6 +60,10 @@ class QuranPageView extends StatelessWidget {
   final QcfWordLookFn? wordLook;
   final Listenable? wordLookListenable;
 
+  /// QCF true size: a long press on a word drawn wrong (see
+  /// [QuranLine.onWrongWordLongPress]).
+  final QcfWrongWordLongPressFn? onWrongWordLongPress;
+
   // Pre-loaded list of Quran pages
   final List<QuranPage> pages;
 
@@ -86,6 +90,7 @@ class QuranPageView extends StatelessWidget {
     this.paperColor,
     this.wordLook,
     this.wordLookListenable,
+    this.onWrongWordLongPress,
   }) : pages = _loadQuranData(quranPagesCount);
 
   /// Static helper method to load the Quran pages only once upon widget initialization.
@@ -144,6 +149,7 @@ class QuranPageView extends StatelessWidget {
                     paperColor: paperColor,
                     wordLook: wordLook,
                     wordLookListenable: wordLookListenable,
+                    onWrongWordLongPress: onWrongWordLongPress,
                   ),
                 ),
 
@@ -191,6 +197,10 @@ class QuranSinglePageWidget extends StatelessWidget {
   final QcfWordLookFn? wordLook;
   final Listenable? wordLookListenable;
 
+  /// QCF true size: a long press on a word drawn wrong (see
+  /// [QuranLine.onWrongWordLongPress]).
+  final QcfWrongWordLongPressFn? onWrongWordLongPress;
+
   const QuranSinglePageWidget({
     super.key,
     required this.page,
@@ -210,6 +220,7 @@ class QuranSinglePageWidget extends StatelessWidget {
     this.paperColor,
     this.wordLook,
     this.wordLookListenable,
+    this.onWrongWordLongPress,
   });
 
   @override
@@ -557,6 +568,7 @@ class QuranSinglePageWidget extends StatelessWidget {
                     paperColor: paperColor,
                     wordLook: wordLook,
                     wordLookListenable: wordLookListenable,
+                    onWrongWordLongPress: onWrongWordLongPress,
         dkFontSize: dkFontSize,
         qcfFontSize: qcfFontSize,
       ),
