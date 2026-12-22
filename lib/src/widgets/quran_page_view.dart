@@ -301,11 +301,23 @@ class QuranSinglePageWidget extends StatelessWidget {
     Orientation orientation,
     bool isDark,
   ) {
-    // Keep track of Surahs already displayed on this page to avoid duplicate headers
-    Set<String> newSurahs = {};
-
     // QCF draws the page fonts' own lines; DigitalKhatt its print lines.
     final lines = useDigitalKhatt ? page.lines : QcfLayout.linesFor(page);
+    // The lines that open a surah: the first line of the page whose first
+    // ayah is that surah's ayah 1. Decided from the page itself, once, so a
+    // line built again (sideways the page scrolls, and the list rebuilds a
+    // line that left the screen) keeps its banner and basmala. A set filled
+    // while building lost them on the second build (ShiaNur b32, 2026-12-22).
+    final surahOpeners = <int>{};
+    final seenSurahs = <String>{};
+    for (var i = 0; i < lines.length; i++) {
+      final ayahs = lines[i].ayahs;
+      if (ayahs.isNotEmpty &&
+          ayahs[0].ayahNumber == 1 &&
+          seenSurahs.add(ayahs[0].surahNameAr)) {
+        surahOpeners.add(i);
+      }
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         return ListView.builder(
@@ -323,16 +335,8 @@ class QuranSinglePageWidget extends StatelessWidget {
           itemCount: lines.length,
           itemBuilder: (context, lineIndex) {
             final line = lines[lineIndex];
-            bool isFirstAyahInSurah = false;
-
-            // Check if this line contains the first Ayah of a new Surah
-            if (line.ayahs.isNotEmpty) {
-              if (line.ayahs[0].ayahNumber == 1 &&
-                  !newSurahs.contains(line.ayahs[0].surahNameAr)) {
-                newSurahs.add(line.ayahs[0].surahNameAr);
-                isFirstAyahInSurah = true;
-              }
-            }
+            // Does this line open a new surah? (See [surahOpeners].)
+            final bool isFirstAyahInSurah = surahOpeners.contains(lineIndex);
 
             // Calculate available height based on screen orientation
             double availableHeight = (orientation == Orientation.portrait
@@ -487,16 +491,29 @@ class QuranSinglePageWidget extends StatelessWidget {
       future: QcfFontLoader.ensureFontLoaded(3),
       builder: (context, _) {
         final fs = QcfPage.pageFontSize(reference, lineWidth);
+        // Sideways, pages 1-2 take the grid of every other sideways page
+        // (a slot is a fifteenth of the screen's width, the banner spans the
+        // page box) and scroll like them. Fifteen slots squeezed into the
+        // short sideways height drew the lines on top of each other
+        // (ShiaNur b32, 2026-12-22).
+        final sideways =
+            MediaQuery.orientationOf(context) == Orientation.landscape;
         return LayoutBuilder(builder: (context, constraints) {
-          final h = constraints.maxHeight.isFinite
-              ? constraints.maxHeight
-              : deviceSize.height;
+          final h = sideways
+              ? deviceSize.width
+              : constraints.maxHeight.isFinite
+                  ? constraints.maxHeight
+                  : deviceSize.height;
           final slotH = h / 15;
-          double bannerH = lineWidth * 403 / 3421 + 4;
+          double bannerH = (sideways
+                      ? constraints.maxWidth - 2 * QcfPage.sideInset
+                      : lineWidth) *
+                  403 /
+                  3421 +
+              4;
           if (bannerH > slotH * 1.4) bannerH = slotH * 1.4;
           final surah = page.ayahs.isNotEmpty ? page.ayahs[0].surahNumber : 1;
-          return Center(
-            child: Column(
+          final column = Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (page.ayahs.isNotEmpty)
@@ -536,7 +553,14 @@ class QuranSinglePageWidget extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
+          );
+          if (!sideways) return Center(child: column);
+          // As the other pages' list: the reader's padding is its room above
+          // the first line and below the last.
+          return ListView(
+            physics: const BouncingScrollPhysics(),
+            clipBehavior: Clip.hardEdge,
+            children: [column],
           );
         });
       },
