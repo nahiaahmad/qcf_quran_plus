@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../qcf_quran_plus.dart' show getaya_noQCF;
 import '../utils/font_loader_service.dart';
+import '../utils/ip_quran.dart';
 import '../utils/qcf_layout.dart';
 import '../utils/qcf_page.dart';
 import '../utils/qcf_recite.dart';
@@ -28,6 +29,8 @@ class QcfReflowVerse extends StatefulWidget {
     this.tint,
     this.wordLook,
     this.onWrongWordLongPress,
+    this.indoPak = false,
+    this.markerColor,
   });
 
   final int surah;
@@ -49,6 +52,14 @@ class QcfReflowVerse extends StatefulWidget {
   /// [QuranLine.onWrongWordLongPress]); elsewhere the verse's own detector.
   final QcfWrongWordLongPressFn? onWrongWordLongPress;
 
+  /// Draw the verse in the Indo-Pak script ([IpQuran], ShiaNur b32): the
+  /// same words by the same index, one ink, the verse number in
+  /// [markerColor] as the font draws it. No tajwīd colours.
+  final bool indoPak;
+
+  /// Indo-Pak only: the verse number's colour (the page's marker).
+  final Color? markerColor;
+
   @override
   State<QcfReflowVerse> createState() => _QcfReflowVerseState();
 }
@@ -61,6 +72,7 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.indoPak) return _buildIpOnce(context);
     final v = QcfLayout.verseGlyphs(widget.surah, widget.ayah);
     if (v == null) return const SizedBox.shrink();
     if (!widget.isDark || !widget.isTajweed) return _buildOnce(context, v);
@@ -174,12 +186,88 @@ class _QcfReflowVerseState extends State<QcfReflowVerse> {
     );
   }
 
+  Widget _buildIpOnce(BuildContext context) {
+    final w = widget;
+    final lookOf = w.wordLook;
+    final words = IpQuran.verseWords(w.surah, w.ayah);
+    final from = <Object?>[
+      'ip', w.surah, w.ayah, w.fontSize, w.isDark, w.inkColor, w.paperColor,
+      w.markerColor, w.tint, lookOf, w.onWrongWordLongPress,
+      if (lookOf != null)
+        for (var k = 0; k < words.length; k++)
+          IpQuran.wordLook(lookOf, w.surah, w.ayah, k),
+    ];
+    final built = _built;
+    if (built != null && listEquals(from, _builtFrom)) return built;
+    _builtFrom = from;
+    return _built = RepaintBoundary(child: _buildIp(context, words));
+  }
+
+  /// The Indo-Pak verse: its words wrap right to left like the QCF verse's,
+  /// with the same word space, and the number stays with the last word.
+  Widget _buildIp(BuildContext context, List<String> words) {
+    final surah = widget.surah, ayah = widget.ayah;
+    final fontSize = widget.fontSize, wordLook = widget.wordLook;
+    final styles = QcfUnitStyles.indoPak(
+      fontSize: fontSize,
+      dark: widget.isDark,
+      ink: widget.inkColor,
+      paper: widget.paperColor,
+      marker: widget.markerColor,
+    );
+    final sign = IpQuran.verseSign(surah, ayah);
+    final lineH = fontSize * IpQuran.pageLineHeightEm;
+    // Looks and the red-word hold count the QCF page's units.
+    int u(int k) => IpQuran.unitOfWord(surah, ayah, k);
+    QcfWordLook? look(int k) =>
+        IpQuran.wordLook(wordLook, surah, ayah, k);
+    final children = <Widget>[
+      for (var k = 0; k < words.length; k++)
+        if (sign != null && k == words.length - 1)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            textDirection: TextDirection.rtl,
+            children: [
+              _unit(styles, words[k], look(k), lineH,
+                  word: u(k)),
+              SizedBox(width: fontSize * 0.35),
+              _unit(styles, sign, null, lineH, isSign: true),
+            ],
+          )
+        else
+          _unit(styles, words[k], look(k), lineH,
+              word: u(k)),
+      if (sign != null && words.isEmpty)
+        _unit(styles, sign, null, lineH, isSign: true),
+    ];
+    final wrap = Wrap(
+      textDirection: TextDirection.rtl,
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: fontSize * 0.75,
+      runSpacing: fontSize * 0.10,
+      children: children,
+    );
+    final t = widget.tint;
+    return DecoratedBox(
+      decoration: t == null
+          ? const BoxDecoration()
+          : QcfUnitStyles.glass(t, lineH, dark: widget.isDark),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+            horizontal: t == null ? 0 : fontSize * 0.35,
+            vertical: fontSize * 0.2),
+        child: wrap,
+      ),
+    );
+  }
+
   Widget _unit(QcfUnitStyles styles, String glyphs, QcfWordLook? look,
       double lineH,
       {bool isSign = false, int? word}) {
     final style = isSign ? styles.sign : styles.forLook(look);
     final box = SizedBox(
-      width: QcfPage.unitWidth(glyphs, styles.page, styles.fontSize),
+      width: styles.widthOf(glyphs),
       height: lineH,
       child: OverflowBox(
         minWidth: 0,

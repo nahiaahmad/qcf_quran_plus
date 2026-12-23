@@ -35,6 +35,7 @@ flutter:
     # again from build 31, at one true size per page (QcfPage).
     - assets/fonts/qcf_tajweed/
     - assets/fonts/digitalkhatt/OFL.txt
+    - assets/fonts/kfgqpc_nastaleeq/LICENSE.txt
   #   - images/a_dot_ham.jpeg
   #
   # For details regarding assets in packages, see
@@ -63,6 +64,12 @@ flutter:
     - family: "DigitalKhatt"
       fonts:
         - asset: assets/fonts/digitalkhatt/DigitalKhattV2.otf
+    # KFGQPC Nastaleeq, the Indo-Pak Muṣḥaf (ShiaNur b32). © King Fahd
+    # Glorious Quran Printing Complex; shipped unchanged under its licence
+    # (assets/fonts/kfgqpc_nastaleeq/LICENSE.txt): never subset or edited.
+    - family: "KFGQPCNastaleeq"
+      fonts:
+        - asset: assets/fonts/kfgqpc_nastaleeq/KFGQPCNastaleeq-Regular.ttf
 
 
   #

@@ -25,6 +25,8 @@ class QuranLine extends StatefulWidget {
     this.isDark = false,
     this.ayahNumberFilter,
     this.useDigitalKhatt = false,
+    this.useIndoPak = false,
+    this.ipFontSize,
     this.inkColor,
     this.markerColor,
     this.dkFontSize,
@@ -62,6 +64,15 @@ class QuranLine extends StatefulWidget {
   /// glyph fonts. Letters keep their true proportions; a justified line is
   /// filled by widening the space between words.
   final bool useDigitalKhatt;
+
+  /// Draw the line in the Indo-Pak script ([IpQuran], ShiaNur b32): the
+  /// QPC Nastaleeq words of the same verse pieces, word by word like the
+  /// QCF page, in one ink (no tajwīd colours), the verse number as the font
+  /// draws it in [markerColor].
+  final bool useIndoPak;
+
+  /// Indo-Pak only: the page's one letter size ([IpQuran.pageFontSize]).
+  final double? ipFontSize;
 
   /// DigitalKhatt only: colour of uncoloured text. Defaults to a soft
   /// near-black (white in dark mode).
@@ -151,6 +162,18 @@ class _QuranLineState extends State<QuranLine> {
     // If empty (safety check), return invisible box
     if (_displayData.isEmpty) {
       return const SizedBox.shrink();
+    }
+    if (widget.useIndoPak) {
+      final looks = widget.wordLookListenable;
+      if (looks != null) {
+        return ListenableBuilder(
+          listenable: looks,
+          builder: (context, _) => LayoutBuilder(
+              builder: (context, box) => _buildIndoPakOnce(context, box)),
+        );
+      }
+      return LayoutBuilder(
+          builder: (context, box) => _buildIndoPakOnce(context, box));
     }
     if (widget.useDigitalKhatt) return _buildDigitalKhatt(context);
     if (widget.qcfFontSize != null) {
@@ -801,4 +824,211 @@ Widget _wrongWordHold(QcfWrongWordLongPressFn? onWrong, QcfWordLook? look,
     onLongPressStart: (d) => onWrong(surah, ayah, word, d),
     child: child,
   );
+}
+
+
+/// The Indo-Pak line (ShiaNur b32, owner 2026-12-22): the same verse pieces
+/// as the page's print lines, in the QPC Nastaleeq words ([IpQuran]), each
+/// word one unit as on the QCF page, so a recitation colours them word by
+/// word, the glass and the red-word hold work alike, and a justified line
+/// shares its spare width between the units, never inside a word.
+extension _IndoPakLine on _QuranLineState {
+  Widget _buildIndoPakOnce(BuildContext context, BoxConstraints box) {
+    final w = widget;
+    final lookOf = w.wordLook;
+    final from = <Object?>[
+      'ip', box.maxWidth, box.maxHeight, w.line, w.boxFit, w.isDark,
+      w.inkColor, w.paperColor, w.markerColor, w.ipFontSize, lookOf,
+      w.onWrongWordLongPress,
+      for (final h in w.bookmarks) ...[h.surah, h.verseNumber, h.color],
+      if (lookOf != null)
+        for (final a in w.line.ayahs)
+          () {
+            final p = IpQuran.piece(a.id - 1, a.linePart);
+            return [
+              for (var k = 0; k < p.words.length; k++)
+                IpQuran.wordLook(
+                    lookOf, a.surahNumber, a.ayahNumber, p.firstWord + k),
+            ];
+          }(),
+    ];
+    final built = _built;
+    if (built != null && _sameInputs(from, _builtFrom)) return built;
+    _builtFrom = from;
+    return _built = RepaintBoundary(child: _buildIndoPak(context, box));
+  }
+
+  static bool _sameInputs(List<Object?> a, List<Object?>? b) {
+    if (b == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i], y = b[i];
+      if (x is List && y is List) {
+        if (!listEquals(x, y)) return false;
+      } else if (x != y) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Widget _buildIndoPak(BuildContext context, BoxConstraints box) {
+    final maxW = box.maxWidth.isFinite
+        ? box.maxWidth
+        : MediaQuery.of(context).size.width;
+    final boxH = box.maxHeight.isFinite ? box.maxHeight : null;
+    final fs = widget.ipFontSize ??
+        (boxH != null ? boxH / IpQuran.pageLineHeightEm : 24.0);
+    final justify =
+        widget.boxFit == BoxFit.fill && QcfPage.isJustified(widget.line);
+    final styles = QcfUnitStyles.indoPak(
+      fontSize: fs,
+      dark: widget.isDark,
+      ink: widget.inkColor,
+      paper: widget.paperColor,
+      marker: widget.markerColor,
+    );
+    final highlightMap = {
+      for (var h in widget.bookmarks) '${h.surah}_${h.verseNumber}': h,
+    };
+
+    // The line's units in reading order, grouped by verse piece.
+    // [at]: each word's QCF unit, the index the recitation's looks and the
+    // red-word hold use ([IpQuran.unitsOfWord]); -1 for the verse sign.
+    final groups = <({Ayah ayah, List<_QcfUnit> units, List<int> at})>[];
+    for (final ayah in widget.line.ayahs) {
+      final p = IpQuran.piece(ayah.id - 1, ayah.linePart);
+      final lookOf = widget.wordLook;
+      final units = <_QcfUnit>[];
+      final at = <int>[];
+      for (var k = 0; k < p.words.length; k++) {
+        final word = p.firstWord + k;
+        final look = IpQuran.wordLook(
+            lookOf, ayah.surahNumber, ayah.ayahNumber, word);
+        at.add(IpQuran.unitOfWord(ayah.surahNumber, ayah.ayahNumber, word));
+        units.add((
+          glyphs: p.words[k],
+          style: styles.forLook(look),
+          w: styles.widthOf(p.words[k]),
+          look: look,
+        ));
+      }
+      if (p.sign != null) {
+        units.add((
+          glyphs: p.sign!,
+          style: styles.sign,
+          w: styles.widthOf(p.sign!),
+          look: null,
+        ));
+        at.add(-1);
+      }
+      if (units.isNotEmpty) {
+        groups.add((ayah: ayah, units: units, at: at));
+      }
+    }
+    final count = groups.fold<int>(0, (n, g) => n + g.units.length);
+    final inked = groups.fold<double>(
+        0, (n, g) => n + g.units.fold<double>(0, (m, u) => m + u.w));
+    final gap = justify && count > 1
+        ? ((maxW - inked) / (count - 1)).clamp(0.0, double.infinity)
+        : fs * IpQuran.centredGapEm;
+    final bandH = boxH ?? fs * IpQuran.pageLineHeightEm;
+
+    Widget group(({Ayah ayah, List<_QcfUnit> units, List<int> at}) g) {
+      final ayah = g.ayah;
+      final highlight = highlightMap['${ayah.surahNumber}_${ayah.ayahNumber}'];
+      final tint = highlight != null && highlight.color != Colors.transparent
+          ? highlight.color
+          : null;
+      final width = g.units.fold<double>(0, (n, u) => n + u.w) +
+          gap * (g.units.length - 1);
+      final onWrong = widget.onWrongWordLongPress;
+      return GestureDetector(
+        onLongPressStart: (d) =>
+            widget.onLongPress?.call(ayah.surahNumber, ayah.ayahNumber, d),
+        child: SizedBox(
+          width: width,
+          height: bandH,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (tint != null)
+                Positioned(
+                  key: const ValueKey('band'),
+                  left: -3,
+                  right: -3,
+                  top: bandH * 0.05,
+                  bottom: bandH * 0.05,
+                  child: DecoratedBox(
+                      decoration: QcfUnitStyles.glass(tint, bandH,
+                          dark: widget.isDark)),
+                ),
+              Positioned.fill(
+                key: const ValueKey('words'),
+                child: OverflowBox(
+                  minWidth: width,
+                  maxWidth: width,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: Row(
+                    textDirection: TextDirection.rtl,
+                    mainAxisSize: MainAxisSize.max,
+                    children: [
+                      for (var i = 0; i < g.units.length; i++) ...[
+                        if (i > 0) SizedBox(width: gap),
+                        _wrongWordHold(
+                          onWrong,
+                          g.units[i].look,
+                          ayah.surahNumber,
+                          ayah.ayahNumber,
+                          g.at[i],
+                          SizedBox(
+                            width: g.units[i].w,
+                            child: styles.unit(g.units[i].glyphs,
+                                g.units[i].style, g.units[i].look,
+                                reciting: widget.wordLook != null),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: maxW,
+      height: boxH,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: OverflowBox(
+              minWidth: maxW,
+              maxWidth: maxW,
+              minHeight: 0,
+              maxHeight: double.infinity,
+              child: Row(
+                textDirection: TextDirection.rtl,
+                mainAxisAlignment: justify
+                    ? MainAxisAlignment.start
+                    : MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  for (var i = 0; i < groups.length; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    group(groups[i]),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

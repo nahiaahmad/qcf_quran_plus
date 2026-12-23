@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import '../utils/dk_quran.dart';
+import '../utils/ip_quran.dart';
 import '../utils/quran_text_styles.dart';
 
 /// A widget that renders the Basmallah (Bismillah) with specific calligraphic styles.
@@ -10,6 +11,7 @@ class BasmallahWidget extends StatelessWidget {
     this.surahNumber, {
     super.key,
     this.useDigitalKhatt = false,
+    this.useIndoPak = false,
     this.isTajweed = false,
     this.inkColor,
     this.fontSize,
@@ -21,6 +23,10 @@ class BasmallahWidget extends StatelessWidget {
 
   /// Draw the basmala in DigitalKhatt (the text of 1:1 without its number).
   final bool useDigitalKhatt;
+
+  /// Draw the basmala in the Indo-Pak script (the words of 1:1 without its
+  /// number, [IpQuran]); wins over [useDigitalKhatt].
+  final bool useIndoPak;
   final bool isTajweed;
   final Color? inkColor;
 
@@ -34,6 +40,23 @@ class BasmallahWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (useIndoPak) {
+      final ink =
+          inkColor ??
+          Theme.of(context).textTheme.bodyLarge?.color ??
+          const Color(0xFF191718);
+      final fs = fontSize ?? 21;
+      return Center(
+        child: Text(
+          IpQuran.verseText(1, 1, withNumber: false),
+          style: IpQuran.textStyle(fontSize: fs, color: ink),
+          textDirection: TextDirection.rtl,
+          softWrap: false,
+          maxLines: 1,
+          overflow: TextOverflow.visible,
+        ),
+      );
+    }
     if (useDigitalKhatt) {
       final ink =
           inkColor ??

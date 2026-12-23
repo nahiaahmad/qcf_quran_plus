@@ -66,6 +66,10 @@ class QuranSurahListView extends StatelessWidget {
   /// Draw verses in DigitalKhatt instead of the QCF page fonts.
   final bool useDigitalKhatt;
 
+  /// Draw verses in the Indo-Pak script ([IpQuran]); wins over
+  /// [useDigitalKhatt].
+  final bool useIndoPak;
+
   /// DigitalKhatt only: ink of uncoloured text, and of the end-of-verse sign.
   final Color? inkColor;
   final Color? markerColor;
@@ -86,6 +90,7 @@ class QuranSurahListView extends StatelessWidget {
     this.isDarkMode = false,
     this.fontSize,
     this.useDigitalKhatt = false,
+    this.useIndoPak = false,
     this.inkColor,
     this.markerColor,
   });
@@ -134,6 +139,7 @@ class QuranSurahListView extends StatelessWidget {
                       BasmallahWidget(
                         surahNumber,
                         useDigitalKhatt: useDigitalKhatt,
+                        useIndoPak: useIndoPak,
                         isTajweed: isTajweed,
                         inkColor: inkColor,
                       ),
@@ -214,7 +220,21 @@ class QuranSurahListView extends StatelessWidget {
             ),
           );
 
-          if (useDigitalKhatt) {
+          if (useIndoPak) {
+            final ink =
+                inkColor ??
+                (isDarkMode
+                    ? const Color(0xFFF2EEE6)
+                    : const Color(0xFF191718));
+            final fs = fontSize ?? 24;
+            preBuiltAyahWidget = Text.rich(
+              IpQuran.span(surahNumber, verseNumber,
+                  ink: ink, markerColor: markerColor),
+              style: IpQuran.textStyle(fontSize: fs, color: ink),
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
+            );
+          } else if (useDigitalKhatt) {
             final ink =
                 inkColor ??
                 (isDarkMode

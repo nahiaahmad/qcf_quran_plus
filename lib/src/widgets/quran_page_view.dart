@@ -4,6 +4,7 @@ import 'package:qcf_quran_plus/src/widgets/surah_header_widget.dart';
 
 import '../models/highlight_verse.dart';
 import '../utils/dk_quran.dart';
+import '../utils/ip_quran.dart';
 import '../utils/qcf_page.dart';
 import '../utils/qcf_layout.dart';
 import '../utils/qcf_recite.dart';
@@ -49,6 +50,10 @@ class QuranPageView extends StatelessWidget {
   /// Draw the Mushaf in DigitalKhatt instead of the QCF page fonts.
   final bool useDigitalKhatt;
 
+  /// Draw the Mushaf in the Indo-Pak script ([IpQuran]); wins over
+  /// [useDigitalKhatt].
+  final bool useIndoPak;
+
   /// DigitalKhatt only: ink of uncoloured text, and of the end-of-verse sign.
   final Color? inkColor;
   final Color? markerColor;
@@ -85,6 +90,7 @@ class QuranPageView extends StatelessWidget {
     required this.isDarkMode,
     this.ayahNumberFilter,
     this.useDigitalKhatt = false,
+    this.useIndoPak = false,
     this.inkColor,
     this.markerColor,
     this.paperColor,
@@ -144,6 +150,7 @@ class QuranPageView extends StatelessWidget {
                     isDark: isDarkMode,
                     ayahNumberFilter: ayahNumberFilter,
                     useDigitalKhatt: useDigitalKhatt,
+                    useIndoPak: useIndoPak,
                     inkColor: inkColor,
                     markerColor: markerColor,
                     paperColor: paperColor,
@@ -190,6 +197,9 @@ class QuranSinglePageWidget extends StatelessWidget {
   final Color? inkColor;
   final Color? markerColor;
 
+  /// See [QuranPageView.useIndoPak].
+  final bool useIndoPak;
+
   /// QCF true size: the page colour (see [QuranLine.paperColor]).
   final Color? paperColor;
 
@@ -215,6 +225,7 @@ class QuranSinglePageWidget extends StatelessWidget {
     this.isTajweed = true,
     this.ayahNumberFilter,
     this.useDigitalKhatt = false,
+    this.useIndoPak = false,
     this.inkColor,
     this.markerColor,
     this.paperColor,
@@ -222,6 +233,11 @@ class QuranSinglePageWidget extends StatelessWidget {
     this.wordLookListenable,
     this.onWrongWordLongPress,
   });
+
+  /// The page draws the print's own lines ([QuranPage.lines], with the
+  /// surah banners where the print has them): DigitalKhatt and Indo-Pak.
+  /// The QCF page fonts draw their own lines ([QcfLayout]).
+  bool get _printLines => useDigitalKhatt || useIndoPak;
 
   @override
   Widget build(BuildContext context) {
@@ -246,6 +262,9 @@ class QuranSinglePageWidget extends StatelessWidget {
     Size deviceSize,
     bool isDark,
   ) {
+    if (useIndoPak) {
+      return _buildFirstTwoPagesIp(context, deviceSize, isDark);
+    }
     if (!useDigitalKhatt) {
       return _buildFirstTwoPagesQcf(context, deviceSize, isDark);
     }
@@ -301,8 +320,9 @@ class QuranSinglePageWidget extends StatelessWidget {
     Orientation orientation,
     bool isDark,
   ) {
-    // QCF draws the page fonts' own lines; DigitalKhatt its print lines.
-    final lines = useDigitalKhatt ? page.lines : QcfLayout.linesFor(page);
+    // QCF draws the page fonts' own lines; DigitalKhatt and Indo-Pak the
+    // print lines.
+    final lines = _printLines ? page.lines : QcfLayout.linesFor(page);
     // The lines that open a surah: the first line of the page whose first
     // ayah is that surah's ayah 1. Decided from the page itself, once, so a
     // line built again (sideways the page scrolls, and the list rebuilds a
@@ -364,7 +384,7 @@ class QuranSinglePageWidget extends StatelessWidget {
             // little into the space of its neighbours (at most 0.2 slot).
             final double slotH = lineHeight > 0 ? lineHeight : 40;
             // QCF: the banner spans the text width (4 inside each side).
-            double bannerH = (useDigitalKhatt
+            double bannerH = (useDigitalKhatt && !useIndoPak
                         ? constraints.maxWidth * 0.95
                         : constraints.maxWidth - 2 * QcfPage.sideInset) *
                     403 /
@@ -381,7 +401,7 @@ class QuranSinglePageWidget extends StatelessWidget {
                 );
 
             // DigitalKhatt: one font size for the whole page.
-            final double? dkFontSize = useDigitalKhatt
+            final double? dkFontSize = useDigitalKhatt && !useIndoPak
                 ? DkQuran.pageFontSize(
                     page,
                     lineWidth: deviceSize.width - 32,
@@ -390,13 +410,23 @@ class QuranSinglePageWidget extends StatelessWidget {
                 : null;
             // QCF: one true font size for the whole page (never stretched),
             // the lines reaching almost to the edge (owner 2026-12-02: «barely
-            // a tiny space left»): 4 inside the page box.
-            final double lineWidth = useDigitalKhatt
+            // a tiny space left»): 4 inside the page box. Indo-Pak keeps the
+            // QCF page's width.
+            final double lineWidth = useDigitalKhatt && !useIndoPak
                 ? deviceSize.width - 32
                 : deviceSize.width - 2 * QcfPage.sideInset;
-            final double? qcfFontSize = useDigitalKhatt
+            final double? qcfFontSize = _printLines
                 ? null
                 : QcfPage.pageFontSize(page, lineWidth);
+            // Indo-Pak: one letter size for the whole page, so its longest
+            // justified line fits.
+            final double? ipFontSize = useIndoPak
+                ? IpQuran.pageFontSize(
+                    page,
+                    lineWidth: lineWidth,
+                    lineHeight: lineHeight > 0 ? lineHeight : 40,
+                  )
+                : null;
 
             return Column(
               children: [
@@ -406,7 +436,7 @@ class QuranSinglePageWidget extends StatelessWidget {
                 if (isFirstAyahInSurah && line.ayahs.isNotEmpty) ...[
                   // (DigitalKhatt's print layout only; the QCF page fonts
                   // open every surah on its own page.)
-                  if (!useDigitalKhatt ||
+                  if (!_printLines ||
                       !surahsWithBannerOnPreviousPage
                           .contains(line.ayahs[0].surahNumber))
                     bannerSlot(
@@ -430,9 +460,10 @@ class QuranSinglePageWidget extends StatelessWidget {
                             BasmallahWidget(
                               line.ayahs[0].surahNumber,
                               useDigitalKhatt: useDigitalKhatt,
+                              useIndoPak: useIndoPak,
                               isTajweed: isTajweed,
                               inkColor: inkColor,
-                              fontSize: dkFontSize,
+                              fontSize: useIndoPak ? ipFontSize : dkFontSize,
                               stretched: true,
                             ),
                       ),
@@ -455,11 +486,12 @@ class QuranSinglePageWidget extends StatelessWidget {
                     isDark,
                     dkFontSize: dkFontSize,
                     qcfFontSize: qcfFontSize,
+                    ipFontSize: ipFontSize,
                   ),
                 ),
 
                 // The next surah's banner under the last line, as in the print.
-                if (useDigitalKhatt &&
+                if (_printLines &&
                     lineIndex == lines.length - 1 &&
                     page.trailingBannerSurah != null)
                   bannerSlot(
@@ -567,6 +599,86 @@ class QuranSinglePageWidget extends StatelessWidget {
     );
   }
 
+  /// Indo-Pak pages 1-2: the grid of the QCF pages 1-2 (15 slots, the
+  /// banner at the text width, sideways scrolling like every other page),
+  /// the print's lines, and page 3's letter size unless a line needs less.
+  Widget _buildFirstTwoPagesIp(
+    BuildContext context,
+    Size deviceSize,
+    bool isDark,
+  ) {
+    final lineWidth = deviceSize.width - 2 * QcfPage.sideInset;
+    final pages3 = (GetPage()..getQuran(604)).staticPages;
+    final sideways =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    return LayoutBuilder(builder: (context, constraints) {
+      final h = sideways
+          ? deviceSize.width
+          : constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : deviceSize.height;
+      final slotH = h / 15;
+      var fs = IpQuran.pageFontSize(pages3[2],
+          lineWidth: lineWidth, lineHeight: slotH);
+      for (final line in page.lines) {
+        final fit = IpQuran.lineFitSize(line, lineWidth);
+        if (fit != null && fit < fs) fs = fit;
+      }
+      double bannerH = (sideways
+                  ? constraints.maxWidth - 2 * QcfPage.sideInset
+                  : lineWidth) *
+              403 /
+              3421 +
+          4;
+      if (bannerH > slotH * 1.4) bannerH = slotH * 1.4;
+      final surah = page.ayahs.isNotEmpty ? page.ayahs[0].surahNumber : 1;
+      final column = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (page.ayahs.isNotEmpty)
+            SizedBox(
+              height: slotH,
+              child: OverflowBox(
+                minHeight: bannerH,
+                maxHeight: bannerH,
+                child: surahHeaderBuilder?.call(context, surah) ??
+                    SurahHeaderWidget(suraNumber: surah),
+              ),
+            ),
+          if (page.pageNumber == 2 && page.ayahs.isNotEmpty)
+            SizedBox(
+              height: slotH,
+              child: basmallahBuilder?.call(context, surah) ??
+                  BasmallahWidget(
+                    surah,
+                    useIndoPak: true,
+                    inkColor: inkColor,
+                    fontSize: fs,
+                  ),
+            ),
+          for (final line in page.lines)
+            SizedBox(
+              width: lineWidth,
+              height: slotH,
+              child: _buildQuranLine(
+                line,
+                deviceSize,
+                BoxFit.scaleDown,
+                isDark,
+                ipFontSize: fs,
+              ),
+            ),
+        ],
+      );
+      if (!sideways) return Center(child: column);
+      return ListView(
+        physics: const BouncingScrollPhysics(),
+        clipBehavior: Clip.hardEdge,
+        children: [column],
+      );
+    });
+  }
+
   /// Renders a single line of Quran text and handles highlights and interactions.
   Widget _buildQuranLine(
     Line line,
@@ -575,6 +687,7 @@ class QuranSinglePageWidget extends StatelessWidget {
     bool isDark, {
     double? dkFontSize,
     double? qcfFontSize,
+    double? ipFontSize,
   }) {
     return RepaintBoundary(
       child: QuranLine(
@@ -587,6 +700,8 @@ class QuranSinglePageWidget extends StatelessWidget {
         isDark: isDark,
         ayahNumberFilter: ayahNumberFilter,
         useDigitalKhatt: useDigitalKhatt,
+        useIndoPak: useIndoPak,
+        ipFontSize: ipFontSize,
         inkColor: inkColor,
         markerColor: markerColor,
                     paperColor: paperColor,

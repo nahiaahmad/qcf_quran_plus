@@ -2,6 +2,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'font_loader_service.dart';
+import 'ip_quran.dart';
 import 'qcf_page.dart';
 import 'qcf_recite.dart';
 import '../widgets/qcf_lens.dart';
@@ -46,7 +47,36 @@ class QcfUnitStyles {
   }
 
   QcfUnitStyles._(this.page, this.fontSize, this.tajweed, this.dark, this.ink,
-      this.paper, this.base, this.word, this.sign);
+      this.paper, this.base, this.word, this.sign, {this.indoPak = false});
+
+  /// The Indo-Pak Muṣḥaf's words and verse numbers ([IpQuran], ShiaNur b32):
+  /// one ink, the verse number in [marker], and each recitation look as a
+  /// colour of the same text (the font has no palette copies). Tajwīd
+  /// colours exist only for the Madinah text.
+  factory QcfUnitStyles.indoPak({
+    required double fontSize,
+    required bool dark,
+    Color? ink,
+    Color? paper,
+    Color? marker,
+  }) {
+    final i = ink ?? (dark ? const Color(0xFFF2EEE6) : const Color(0xFF191718));
+    final p =
+        paper ?? (dark ? const Color(0xFF121212) : const Color(0xFFFFFFFF));
+    final base = IpQuran.style(fontSize: fontSize);
+    return QcfUnitStyles._(0, fontSize, false, dark, i, p, base,
+        base.copyWith(color: i), base.copyWith(color: marker ?? i),
+        indoPak: true);
+  }
+
+  /// Whether these are the Indo-Pak Muṣḥaf's styles ([QcfUnitStyles.indoPak]).
+  final bool indoPak;
+
+  /// Width of one unit (a word with its marks, or a verse sign) as these
+  /// styles draw it.
+  double widthOf(String glyphs) => indoPak
+      ? IpQuran.unitWidth(glyphs, fontSize)
+      : QcfPage.unitWidth(glyphs, page, fontSize);
 
   final int page;
   final double fontSize;
@@ -69,6 +99,14 @@ class QcfUnitStyles {
   /// registered, the plain font in one colour.
   TextStyle forLook(QcfWordLook? look) {
     if (look == null || look.state == QcfReciteState.current) return word;
+    if (indoPak) {
+      // Entry 0 of the palette is the page's ink: the colour of a plain
+      // word in that look.
+      final c = QcfRecitePalette.colour(
+              look.state, false, dark, 0, const Color(0xFF000000)) ??
+          ink;
+      return base.copyWith(color: c);
+    }
     if (QcfFontLoader.reciteFontsLoaded(page, dark)) {
       return base.copyWith(
           fontFamily:
